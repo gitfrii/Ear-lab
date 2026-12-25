@@ -144,7 +144,7 @@ html:has(.phone){touch-action:pan-x pan-y}.phone main *,.phone nav *,.phone head
 .flsel{margin-top:12px}.flow .say{margin:6px 0;min-height:24px}.flow #flRep p{margin:4px 0 10px}
 .wk.gt::before,.bk.gt::before{content:'';position:absolute;bottom:24px;left:50%;width:8px;height:8px;margin-left:-4px;border-radius:50%;background:#c98f1d}.bk.gt::before{bottom:9px;background:var(--acc)}.fc.gt b{box-shadow:inset 0 0 0 2px var(--acc)}
 .phone .ctabs{gap:6px;flex-wrap:nowrap}.phone .ctabs .btn{padding:5px 4px}.phone .flsel{flex-wrap:nowrap;gap:6px;margin-top:8px}.phone .flsel label span,.phone .flh{display:none}.phone .flsel label:first-child{flex:1;min-width:0}.phone #flLoop{width:100%}.phone .fbars{gap:6px;margin:8px 0 4px}.phone .fbar{padding:5px 2px}.phone .fbar b{font-size:14.5px}.phone .pads{gap:6px;margin:4px 0 8px}.phone .pad{height:70px;font-size:18px}.phone .flact{gap:8px}.phone .flact .btn{flex:1;white-space:nowrap;padding:8px 6px}
-.phone .flow.running .ctabs,.phone .flow.running .flsel{display:none}.phone .flow.running .pad{height:104px}.phone main .pads,.phone main .pads *{touch-action:none}
+.phone .flow.running .ctabs,.phone .flow.running .flsel{display:none}.phone .flow.running .pad{height:104px}.phone .flow.running .flact{position:sticky;bottom:0;z-index:5;background:var(--panel);padding:6px 0}.phone .flow.running #flGo{min-height:54px}.phone main .pads,.phone main .pads *{touch-action:none}
 @media (max-height:500px){.phone .pad,.phone .flow.running .pad{height:52px}}
 .phone #flRep{scroll-margin-bottom:14px}
 .trt{margin:12px 0 8px;flex-wrap:nowrap}.trt b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.trt .btn{white-space:nowrap}
@@ -2216,7 +2216,7 @@ class CreatePage{
   if($('crGo'))$('crGo').onclick=()=>{x.o=x.h.slice();x.r=x.h.slice();save();go('reharm')};
   this.el.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{this.set(i,b.dataset.h);this.render()})}
  reharm(){const s=this.s,x=this.x,key=x.key,i=this.sel,lv=CR().rl,R=x.r,L=options(s,i,R[i-1]||null,R[i+1]||null,lv);
-  let list=(this.more?L:shortList(L,6)).map(z=>z.x);[R[i],x.o[i]].forEach(z=>{if(!list.includes(z))list.unshift(z)});
+  let list=(this.more?L:shortList(L,6)).map(z=>z.x);[R[i],x.o[i]].forEach(z=>{if(!list.includes(z))list.unshift(z)});const all=[...new Set(L.map(z=>z.x).concat(R[i],x.o[i]))];
   const sv=x.v.some(v=>v.join()===R.join()),ns=crVoice(s,R,key)[i],same=R.join()===x.o.join();
   this.el.innerHTML=`<div class="card">${this.top()}<h2 style="margin-top:16px">Same melody, new colors</h2><p class="muted">Tap a box and try different chords under it. The melody never changes.</p>
    ${this.bars(R)}${this.landing(R)}<div class="row cact"><button class="btn primary" id="crPlay">▶ Play mine</button><button class="btn" id="crOrig">Original</button><button class="btn" id="crSug">✨ Suggest one</button><button class="btn" id="crSave" ${sv||same?'disabled':''}>${sv?'♥ Saved':'♡ Save'}</button>${same?'':'<button class="btn" id="crBack">Start over</button>'}</div>
@@ -2224,7 +2224,7 @@ class CreatePage{
    <div class="row" id="crLv">${RLEV.map((l,j)=>`<button class="btn small ${lv===j+1?'csel':''}" aria-pressed="${lv===j+1}" data-l="${j+1}">${l[0]}</button>`).join('')}</div><p class="small muted" style="margin:6px 0 12px">${RLEV[lv-1][1]}</p>
    <div class="small muted">Chords that can carry ${s.st?'box':'bar'} ${i+1}:</div>
    <div class="copts">${list.map(z=>{const w=crWhy(s,i,z,R[i+1],key);return`<button class="btn ${z===R[i]?'csel':''}" aria-pressed="${z===R[i]}" data-r="${z}"><b>${crName(z,key)}</b><small>${[w.adj,w.role].filter(Boolean).join(', ')}</small>${z===x.o[i]?'<small class="tg">your starting chord</small>':w.tag?`<small class="tg">${w.tag}</small>`:''}</button>`}).join('')}</div>
-   ${L.length>list.length||this.more?`<button class="btn small" id="crMore">${this.more?'Show fewer':'Show all '+L.length}</button>`:''}
+   ${L.some(z=>!list.includes(z.x))||this.more&&shortList(L,6).length<L.length?`<button class="btn small" id="crMore">${this.more?'Show fewer':'Show all '+all.length}</button>`:`<p class="small muted" id="crAll" style="margin:8px 0 0">These are all ${all.length} at this level${lv<RLEV.length?`. ${RLEV[lv][0]} adds more`:''}.</p>`}
    <p class="small muted" style="margin:10px 0 0">To play <b>${crName(R[i],key)}</b>: ${ns.map(n=>n.nm).join(' · ')}, low to high.</p>
    ${same?'':'<div class="row" style="margin-top:12px"><button class="btn small" id="crFlow">Play over this in Flow →</button></div>'}
    ${x.v.length?`<h3 style="margin-top:18px">Saved versions</h3>${x.v.map((v,j)=>`<div class="cver"><button class="btn small" data-v="${j}">▶ ${v.map(z=>crName(z,key)).join(' – ')}</button><button class="btn small" data-d="${j}" aria-label="Delete this version">×</button></div>`).join('')}`:''}</div>${this.tip()}`;
@@ -2803,6 +2803,23 @@ document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{audio.resume(
 $('midiPill').onclick=()=>go('setup');
 $('vol').value=S.vol;$('vol').oninput=e=>{S.vol=+e.target.value;if(audio.master)audio.master.gain.value=S.vol;save()};
 $('micBtn').onclick=async()=>{if(Mic.on)Mic.stop();else{try{await Mic.start();toast(G()?'Mic on. Tap Replay to go again':'Mic on: sing or hum')}catch(e){Mic.denied=true;Mic.label();toast('Mic blocked: allow it in the browser')}}if($('micSt'))$('micSt').textContent=Mic.on?'on':'off'};
+/* A phone only turns a tap into a click while no other finger is on the screen. Someone playing with one hand can't press Stop with the other,
+   so taps on buttons are followed here from touch to lift, and pressed for them when the phone doesn't. */
+const Taps={down:new Map(),fingers:new Set(),eat:false,clicked:0,scrolled:-1e9,
+ press(el){this.eat=true;el.click()},
+ start(e){if(e.pointerType!=='touch')return;const more=this.fingers.size>0;this.fingers.add(e.pointerId);this.eat=false;const el=e.target.closest&&e.target.closest('button');if(!el||el.disabled||el.closest('#kbdWrap')||e.timeStamp-this.scrolled<150)return;
+  const d={el,x:e.clientX,y:e.clientY,t:performance.now()};
+  /* stopping can't wait for the finger to lift */
+  if(el.id==='flGo'&&App.trainer&&(App.trainer.on||App.trainer.back)||more&&el.id==='menuBtn')return this.press(el);this.down.set(e.pointerId,d)},
+ end(e){this.fingers.delete(e.pointerId);const d=this.down.get(e.pointerId);this.down.delete(e.pointerId);if(!d||e.type!=='pointerup'||Math.hypot(e.clientX-d.x,e.clientY-d.y)>14)return;
+  setTimeout(()=>{if(this.clicked<d.t&&d.el.isConnected&&!d.el.disabled)this.press(d.el)},70)}
+};
+document.addEventListener('pointerdown',e=>Taps.start(e),true);['pointerup','pointercancel'].forEach(n=>document.addEventListener(n,e=>Taps.end(e),true));
+/* the page lost track of a finger: start fresh once none is left */
+['touchend','touchcancel'].forEach(n=>document.addEventListener(n,e=>{if(!e.touches.length)Taps.fingers.clear()},true));
+document.addEventListener('scroll',e=>{Taps.scrolled=e.timeStamp;Taps.down.clear()},true);
+document.addEventListener('click',e=>{if(!e.isTrusted)return;if(Taps.eat){Taps.eat=false;e.stopPropagation();e.preventDefault();return}Taps.clicked=performance.now()},true);
+
 $('instBtn').onclick=()=>setInst(G()?'piano':'guitar');$('menuBtn').onclick=()=>menu(!document.body.classList.contains('menu'));$('shade').onclick=()=>menu(false);
 document.querySelectorAll('[data-inst]').forEach(b=>b.onclick=()=>setInst(b.dataset.inst,true));
 phoneQ.addEventListener('change',()=>{refreshNav();Kbd.build()});
