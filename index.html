@@ -158,6 +158,9 @@ html:has(.phone){touch-action:pan-x pan-y}.phone main *,.phone nav *,.phone head
 .tmel{gap:6px;margin:8px 0;min-height:46px}.tany{margin:10px 0}.trc{margin:10px 0}.trz{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}.trans .say:empty{min-height:0;margin:4px 0}
 .phone .ctabs .btn{font-size:13px;padding:5px 3px;flex:1 1 auto}.phone .trp{flex-wrap:nowrap;gap:5px}.phone .trp .btn{padding:7px 5px;flex:1 1 auto;white-space:nowrap}.phone .tsteps{gap:5px;margin:10px 0}.phone .tsteps .btn{font-size:13px}.phone .trc .btn,.phone .trz .btn{flex:1;white-space:nowrap}.phone .trans p{margin:8px 0}
 .phone .opened .ctabs{display:none}.phone .opened .trt{margin-top:0}.phone .tparts{display:flex;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:2px}.phone .tp{flex:0 0 78px}
+.trf{position:relative;overflow:hidden;display:inline-flex;align-items:center}.trf input{position:absolute;inset:0;opacity:0;font-size:0;cursor:pointer}.trau{width:100%;max-width:640px;height:54px;display:block}
+.tsteps.six{grid-template-columns:repeat(6,1fr)}.phone .tsteps.six{gap:4px}.phone .tsteps.six .btn{padding:6px 0;font-size:12.5px}
+.ckr{display:flex;align-items:center;gap:10px;margin:8px 0}.ckg{display:grid;grid-template-columns:20px repeat(3,1fr);gap:6px;align-items:stretch;max-width:640px;margin:10px 0}.ckg>span:not(.ck){align-self:center;color:var(--muted)}.ckg>small{color:var(--muted);text-align:center}.ck{min-width:0;padding:5px 4px;text-align:center;overflow-wrap:anywhere}.ck small{display:block;font-size:11.5px;color:var(--muted)}.ck.ok small{color:var(--good)}.ck.listen{border-color:var(--warn)}.ck.listen small{color:var(--warn)}.ck.none{align-self:center;color:var(--muted)}.ck u{text-decoration-color:var(--warn);text-underline-offset:3px}
 </style>
 </head>
 <body>
@@ -2039,6 +2042,55 @@ class CreatePage{
    const i=this.sel;this.set(i,k,true);if(this.tab!=='harm')this.msg=this.say(i,k);this.render()},300)}
 }
 
+/* ================= CHECK MY EARS: what the app hears in an audio file =================
+   The spectrum, key and melody methods are adapted from an earlier transcriber. Here the parts are already marked, so each part is judged as a whole. */
+const Detect=(()=>{
+ const tick=()=>new Promise(r=>setTimeout(r,0)),hann=n=>Float64Array.from({length:n},(_,i)=>0.5-0.5*Math.cos(2*Math.PI*i/(n-1)));
+ function fft(re,im){const n=re.length;for(let i=1,j=0;i<n;i++){let b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t}}
+  for(let len=2;len<=n;len<<=1){const a=-2*Math.PI/len,wr=Math.cos(a),wi=Math.sin(a),h=len>>1;for(let i=0;i<n;i+=len){let cr=1,ci=0;for(let k=0;k<h;k++){const p=i+k,q=p+h,tr=re[q]*cr-im[q]*ci,ti=re[q]*ci+im[q]*cr;re[q]=re[p]-tr;im[q]=im[p]-ti;re[p]+=tr;im[p]+=ti;const t=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=t}}}}
+ function half(x){const y=new Float32Array(x.length>>1);for(let i=0;i<y.length;i++)y[i]=(x[2*i]+x[2*i+1])/2;return y}
+ async function stft(x,N,hop,on,prog,p0,p1){const w=hann(N),re=new Float64Array(N),im=new Float64Array(N),m=new Float32Array(N/2+1),T=Math.max(1,Math.floor((x.length-N)/hop)+1);let last=performance.now();
+  for(let t=0;t<T;t++){const o=t*hop;for(let i=0;i<N;i++){re[i]=(x[o+i]||0)*w[i];im[i]=0}fft(re,im);for(let k=0;k<=N/2;k++)m[k]=Math.hypot(re[k],im[k]);on(t,m);if(performance.now()-last>30){prog(p0+(p1-p0)*t/T);await tick();last=performance.now()}}}
+ /* every 93 ms: which of the 12 notes are sounding, and how strongly each low note is */
+ const BL=28,BH=52;
+ async function harmony(x,sr,prog){const N=8192,hop=2048,C=[],B=[],kLo=Math.ceil(55*N/sr),kHi=Math.floor(2100*N/sr);
+  await stft(x,N,hop,(t,m)=>{let mx=0;for(let k=kLo;k<=kHi;k++)if(m[k]>mx)mx=m[k];const c=new Float32Array(12);
+   for(let k=kLo;k<=kHi;k++){const v=m[k];if(v<0.02*mx||v<=m[k-1]||v<m[k+1])continue;const a=m[k-1],z=m[k+1],den=a-2*v+z,d=den?0.5*(a-z)/den:0,mi=69+12*Math.log2((k+d)*sr/N/440),r=Math.round(mi);if(Math.abs(mi-r)<=0.4)c[pc(r)]+=Math.sqrt(v)}
+   const cm=Math.max(...c);if(cm>0)for(let i=0;i<12;i++)c[i]/=cm;C.push(cm>0&&mx>1e-3?c:null);
+   const b=new Float32Array(BH-BL+1);for(let n=BL;n<=BH;n++){let v=0;for(let h=1;h<=4;h++){const q=mtof(n)*h*N/sr,k=Math.floor(q),f=q-k;v+=Math.sqrt(m[k]*(1-f)+m[k+1]*f)/h}/* a real low note has energy at its own pitch or an octave up, not only at a shared overtone */const k0=Math.round(mtof(n)*N/sr),k1=Math.round(mtof(n)*3*N/sr);b[n-BL]=v*(0.4+0.3*Math.min(1,3*Math.sqrt(m[k0]/(mx+1e-9)))+0.3*Math.min(1,3*Math.sqrt(m[k1]/(mx+1e-9))))}B.push(b)},prog,0,0.55);
+  return{C,B,dt:hop/sr,t0:N/2/sr}}
+ /* the strongest singing line, note by note */
+ async function melody(x,sr,lo,hi,prog){const N=2048,hop=256,dt=hop/sr,C=hi-lo+1,S=[],F=[],fr=[];for(let m=lo;m<=hi;m++)fr.push(mtof(m));
+  await stft(x,N,hop,(t,mg)=>{const s=new Float32Array(C);let mx=0;for(let i=0;i<C;i++){let v=0;for(let h=1;h<=5;h++){const k=Math.round(fr[i]*h*N/sr);if(k+1>=mg.length)break;v+=Math.sqrt(Math.max(mg[k-1],mg[k],mg[k+1]))/h}const k0=Math.round(fr[i]*N/sr);v*=(0.35+0.65*Math.min(1,2.2*Math.sqrt(Math.max(mg[k0-1],mg[k0],mg[k0+1]))/(v+1e-9)))*(1+0.015*i);s[i]=v;if(v>mx)mx=v}S.push(s);F.push(mx)},prog,0.55,0.9);
+  const srt=[...F].sort((a,b)=>a-b),ref=srt[Math.floor(srt.length*0.9)]||1,T=S.length,U=C,W=C+1,TR=new Float64Array(W*W);for(let i=0;i<W;i++)for(let j=0;j<W;j++)TR[i*W+j]=i===j?0:(i===U||j===U)?-1.2:-0.5-0.25*Math.min(12,Math.abs(i-j));
+  let prev=new Float64Array(W),cur=new Float64Array(W),last=performance.now();const bp=new Int16Array(T*W);
+  for(let t=0;t<T;t++){const s=S[t],fm=F[t]||1;for(let j=0;j<W;j++){const em=j===U?8*0.42:8*(s[j]/ref)*(0.5+0.5*s[j]/fm);if(!t){cur[j]=em;continue}let bv=-Infinity,bi=0;for(let i=0;i<W;i++){const v=prev[i]+TR[i*W+j];if(v>bv){bv=v;bi=i}}cur[j]=bv+em;bp[t*W+j]=bi}[prev,cur]=[cur,prev];if(performance.now()-last>30){prog(0.9+0.1*t/T);await tick();last=performance.now()}}
+  let j=0;for(let k=0;k<W;k++)if(prev[k]>prev[j])j=k;const path=new Int16Array(T);for(let t=T-1;t>=0;t--){path[t]=j;if(t)j=bp[t*W+j]}
+  const notes=[],t0=N/2/sr;let a=0;for(let t=1;t<=T;t++)if(t===T||path[t]!==path[a]){if(path[a]!==U&&(t-a)*dt>=0.08){const l=notes[notes.length-1],m=lo+path[a],st=t0+a*dt;if(l&&l.m===m&&st-l.b<=3*dt)l.b=t0+t*dt;else notes.push({m,a:st,b:t0+t*dt})}a=t}return notes}
+ const corr=(a,b)=>{const ma=avg(a),mb=avg(b);let n=0,p=0,q=0;for(let i=0;i<12;i++){n+=(a[i]-ma)*(b[i]-mb);p+=(a[i]-ma)**2;q+=(b[i]-mb)**2}return n/Math.sqrt(p*q||1)};
+ const keyFit=(tot,r,min)=>corr(tot,tot.map((_,i)=>KP[min?1:0][pc(i-r)]));
+ /* how well a chord explains the notes in a part */
+ const fit=(c,b,r,f)=>{let d=0,n=0;for(let i=0;i<12;i++)n+=c[i]*c[i];const S=[...new Set(f.map(t=>pc(r+TONE[t])))];S.forEach(p=>d+=c[p]);return d/(Math.sqrt(n*S.length)||1)+(b===r?0.05:0)-(S.length>3?0.045:0)};
+ return{fit,keyFit,
+  /* x: mono sound at 22050 Hz, parts in seconds */
+  async run(x,sr,parts,prog){const lo=Math.max(0,Math.min(...parts.map(p=>p.a))-1.5),hi=Math.max(...parts.map(p=>p.b))+1.5,cut=x.subarray(Math.floor(lo*sr),Math.min(x.length,Math.ceil(hi*sr)));
+   const H=await harmony(cut,sr,prog),M=await melody(half(cut),sr/2,55,88,prog),tot=Array(12).fill(0);
+   const out=parts.map(p=>{const c=Array(12).fill(0),b=Array(BH-BL+1).fill(0),L=p.b-p.a;let n=0;H.C.forEach((f,t)=>{const at=lo+H.t0+t*H.dt;if(!f||at<p.a+Math.min(0.12,L*0.1)||at>p.b-Math.min(0.12,L*0.1))return;n++;for(let i=0;i<12;i++){c[i]+=f[i];tot[i]+=f[i]}const m=Math.max(...H.B[t])||1;for(let i=0;i<b.length;i++)b[i]+=(H.B[t][i]/m)**3});
+    if(!n)return{quiet:true,bass:null,c,ch:[],mel:[]};for(let i=0;i<12;i++)c[i]/=n;const bp=Array(12).fill(0);b.forEach((v,i)=>{bp[pc(BL+i)]=Math.max(bp[pc(BL+i)],v/n)});const bass=bp.indexOf(Math.max(...bp));
+    const ch=[];['maj','min','7','m7','maj7'].forEach(id=>{for(let r=0;r<12;r++)ch.push({x:r+':'+id,v:fit(c,bass,r,lib(id).f)})});ch.sort((a,b)=>b.v-a.v);
+    const mel=M.filter(z=>{const a=lo+z.a,e=lo+z.b,o=Math.min(e,p.b)-Math.max(a,p.a);return o>=0.09&&(o>=(e-a)*0.5||o>0.25)}).map(z=>({m:z.m,t:(Math.max(p.a,lo+z.a)-p.a)/L}));
+    return{bass,bp,c,ch,mel}});
+   const K=[];for(let r=0;r<12;r++)for(const min of[0,1]){let v=keyFit(tot,r,min);/* a phrase often starts or ends at home */[out[0],out[out.length-1]].forEach(o=>{if(o.bass===r&&o.ch[0]&&ch(o.ch[0].x).c.f.includes('b3')===!!min)v+=0.07});K.push({r,min,v})}K.sort((a,b)=>b.v-a.v);return{parts:out,key:K,tot}}}
+})();
+/* longest run of the player's notes that turns up, in order, in what was heard. Octaves don't count. */
+function melMatch(mine,heard){const n=mine.length,m=heard.length,D=Array.from({length:n+1},()=>Array(m+1).fill(0));for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)D[i][j]=pc(mine[i])===pc(heard[j])?1+D[i+1][j+1]:Math.max(D[i+1][j],D[i][j+1]);const ok=Array(n).fill(false);let i=0,j=0;while(i<n&&j<m){if(pc(mine[i])===pc(heard[j])){ok[i]=true;i++;j++}else if(D[i+1][j]>=D[i][j+1])i++;else j++}return ok}
+/* compare what was written down with what was heard: 'ok', 'listen' or 'unsure' */
+function judge(d,det){const R={home:null,parts:[]};if(d.home!=null&&det){const b=det.key[0],me=det.key.find(k=>k.r===d.home&&k.min===(d.min?1:0));R.home={s:me===b||b.v-me.v<0.08?'ok':b.v<0.45?'unsure':'listen',rel:pc(b.min?b.r+3:b.r)===pc(d.min?d.home+3:d.home),heard:b}}
+ d.parts.forEach((p,i)=>{const h=det.parts[i],o={};if(!h)return R.parts.push(o);
+  if(p.bass!=null)o.bass=h.quiet?{s:'unsure'}:{s:h.bass===p.bass||h.bp[p.bass]>=h.bp[h.bass]*0.82?'ok':'listen',heard:h.bass};
+  if(p.ch){const q=ch(p.ch),b=h.ch[0];if(h.quiet)o.ch={s:'unsure'};else{const v=Detect.fit(h.c,h.bass,q.o,q.c.f),bq=ch(b.x),same=bq.o===q.o&&bq.c.f.includes('b3')===q.c.f.includes('b3');o.ch={s:same||v>=b.v-0.025?'ok':b.v<0.62?'unsure':'listen',heard:b.x}}}
+  if(p.mel.length){const H=h.mel.map(z=>z.m);if(H.length<Math.max(1,p.mel.length*0.4))o.mel={s:'unsure'};else{const ok=melMatch(p.mel.map(n=>n.m),H),n=ok.filter(Boolean).length;o.mel={s:n>=p.mel.length*0.74?'ok':'listen',ok,heard:H}}}
+  R.parts.push(o)});return R}
 /* ================= CREATE: TRANSCRIBE ================= */
 const MAXPARTS=16,MAXN=8,SITE='https://gitfrii.github.io/Ear-lab/';
 /* the video id from any kind of YouTube link */
@@ -2047,7 +2099,7 @@ function ytId(s){s=String(s).trim();if(/^[\w-]{11}$/.test(s))return s;let u;try{
  return id&&/^[\w-]{11}$/.test(id)?id:null}
 const mmss=t=>{const d=Math.max(0,Math.round(t*10)),s=Math.floor(d/10);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')+'.'+d%10};
 const okPart=p=>!!p&&typeof p==='object'&&p.a>=0&&p.b>p.a&&p.b<1e5&&(p.bass==null||p.bass>=0&&p.bass<=11)&&Array.isArray(p.mel)&&p.mel.length<=MAXN&&p.mel.every(n=>n&&n.m>=21&&n.m<=108&&(n.t==null||n.t>=0&&n.t<1))&&(p.ch==null||okChord(p.ch));
-const okTr=d=>!!d&&typeof d==='object'&&/^t\w+$/.test(d.id)&&(d.vid===''||/^[\w-]{11}$/.test(d.vid))&&typeof d.name==='string'&&(d.home==null||d.home>=0&&d.home<=11)&&[0.5,0.75,1].includes(d.sp)&&[3,4].includes(d.b)&&Array.isArray(d.parts)&&d.parts.length<=MAXPARTS&&d.parts.every(okPart);
+const okTr=d=>!!d&&typeof d==='object'&&/^t\w+$/.test(d.id)&&(d.file==null||typeof d.file==='string')&&(d.vid===''||/^[\w-]{11}$/.test(d.vid))&&typeof d.name==='string'&&(d.home==null||d.home>=0&&d.home<=11)&&[0.5,0.75,1].includes(d.sp)&&[3,4].includes(d.b)&&Array.isArray(d.parts)&&d.parts.length<=MAXPARTS&&d.parts.every(okPart);
 function TR(){const c=CR(),t=c.tr=c.tr&&typeof c.tr==='object'?c.tr:{};t.list=(Array.isArray(t.list)?t.list:[]).filter(okTr);if(!t.list.some(d=>d.id===t.cur))t.cur=null;return t}
 const newPart=(a,b)=>({a,b,bass:null,mel:[],ch:null});
 
@@ -2065,6 +2117,22 @@ class TunePlayer{
  seek(s){const w=this.on;this.halt();this.pos=Math.max(0,Math.min(7.95,s));if(w)this.go()} rate(r){if(r===this.r)return;const w=this.on;this.halt();this.r=r;if(w)this.go()}
  title(){return''} destroy(){this.halt()}
 }
+/* a song from an audio file on this device */
+class FilePlayer{
+ constructor(box,cb,blob){this.cb=cb;this.r=1;const e=this.e=document.createElement('audio');e.controls=true;e.preload='auto';e.className='trau';e.setAttribute('playsinline','');e.preservesPitch=e.webkitPreservesPitch=true;box.innerHTML='';box.appendChild(e);this.url=URL.createObjectURL(blob);let up=false;
+  const on=(n,f)=>e.addEventListener(n,()=>{if(!this.dead)f()});on('loadedmetadata',()=>{e.playbackRate=this.r;if(!up){up=true;cb.ready()}});on('playing',()=>cb.state('playing'));on('pause',()=>{if(!e.ended)cb.state('paused')});on('ended',()=>cb.state('ended'));on('error',()=>cb.error('audio'));e.src=this.url;e.load()}
+ time(){return this.e.currentTime} state(){const e=this.e;return e.ended?'ended':e.paused?'paused':e.readyState<3||e.seeking?'buffering':'playing'} dur(){return this.e.duration||0}
+ play(){const p=this.e.play();if(p)p.catch(x=>{if(!this.dead&&x.name==='NotAllowedError')this.cb.blocked()})} pause(){this.e.pause()} seek(s){this.e.currentTime=s} rate(r){this.r=r;this.e.defaultPlaybackRate=r;this.e.playbackRate=r}
+ title(){return''} destroy(){this.dead=true;this.e.pause();this.e.removeAttribute('src');this.e.load();URL.revokeObjectURL(this.url)}
+}
+/* the audio itself stays on this device, in the browser's own file store, so a song can be opened again */
+const Files={mem:{},db(){return new Promise((ok,no)=>{const q=indexedDB.open('earlab-audio',1);q.onupgradeneeded=()=>q.result.createObjectStore('f');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)})},
+ async run(mode,f){const db=await this.db();try{return await new Promise((ok,no)=>{const t=db.transaction('f',mode),q=f(t.objectStore('f'));t.oncomplete=()=>ok(q&&q.result);t.onerror=t.onabort=()=>no(t.error)})}finally{db.close()}},
+ async put(id,b){this.mem[id]=b;try{await this.run('readwrite',s=>s.put({type:b.type,buf:null,blob:b},id))}catch(e){}},
+ async get(id){if(this.mem[id])return this.mem[id];try{const x=await this.run('readonly',s=>s.get(id));if(x&&x.blob&&x.blob.size){this.mem[id]=x.blob;return x.blob}}catch(e){}return null},
+ async drop(id){delete this.mem[id];try{await this.run('readwrite',s=>s.delete(id))}catch(e){}},
+ /* sound data for a song that is no longer in the list is thrown away */
+ async tidy(ids){try{const K=await this.run('readonly',s=>s.getAllKeys());for(const k of K||[])if(!ids.includes(k))await this.drop(k)}catch(e){}}};
 /* YouTube's own player, with its own controls left alone */
 let ytP=null;
 function ytLoad(){if(window.YT&&YT.Player)return Promise.resolve();if(ytP)return ytP;ytP=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';const fail=()=>{ytP=null;s.remove();no(new Error('load'))},t=setTimeout(fail,15000);window.onYouTubeIframeAPIReady=()=>{clearTimeout(t);ok()};s.onerror=()=>{clearTimeout(t);fail()};document.head.appendChild(s)});return ytP}
@@ -2090,12 +2158,12 @@ function trSuggest(p,home,min){const out=[],M=[...new Set(p.mel.map(n=>pc(n.m)))
 /* where each note falls in its part, 0 to 1: as played along with the song, or spread evenly */
 const trTimes=p=>p.mel.length&&p.mel.every(n=>n.t!=null)?p.mel.map(n=>n.t):p.mel.map((n,i)=>i/p.mel.length);
 
-const TSTEP=['Parts','Home','Bass','Melody','Chords'];
+const TSTEP=['Parts','Home','Bass','Melody','Chords','Check'];
 class TransPage{
  constructor(el,arg){this.el=el;this.step=0;this.sel=0;this.msg='';this.mode=null;this.loop=true;this.write=true;this.un=[];if(arg)TR().cur=arg;this.open()}
  get d(){const t=TR();return t.list.find(d=>d.id===t.cur)||null} get p(){return this.d&&this.d.parts[this.sel]||null}
  dark(){return this.mode!=='mine'} onSung(){} replay(){this.toggle()} spaceKey(){this.toggle()}
- destroy(){this.halt();clearInterval(this.iv);clearTimeout(this.tm);if(this.P)this.P.destroy();this.P=null;Mic.rest()}
+ destroy(){this.gone=true;this.halt();clearInterval(this.iv);clearTimeout(this.tm);if(this.P)this.P.destroy();this.P=null;this.pcm=null;Mic.rest()}
  pause(){this.halt();this.body()}
  name(p,min){const h=this.d.home;return h==null?KEYN[pc(p)]:midName(60+pc(p),h)}
  deg(p){const g=DGS[pc(p-this.d.home)];return(g[1]==='b'?'♭':g[1]==='#'?'♯':'')+g[0]}
@@ -2106,26 +2174,50 @@ class TransPage{
  /* ---- the list of songs ---- */
  open(){clearInterval(this.iv);if(this.P){this.P.destroy();this.P=null}const d=this.d;setKey(null);if(!d)return this.list();
   this.mode=null;this.sel=0;this.err='';this.ready=false;this.step=!d.parts.length?0:d.home==null?1:d.parts.some(p=>p.bass==null)?2:d.parts.some(p=>!p.mel.length)?3:4;
-  this.el.innerHTML=`<div class="card trans opened">${this.tabs()}<div class="row trt"><b id="trName"></b><span class="spacer"></span><button class="btn small" id="trAll">← All songs</button></div><div id="trV"></div><div id="trB"></div></div>`;this.wire();$('trAll').onclick=()=>{TR().cur=null;save();this.halt();this.open();$('main').scrollTop=0};$('trName').textContent=d.name;
+  this.el.innerHTML=`<div class="card trans opened">${this.tabs()}<div class="row trt"><b id="trName"></b><span class="spacer"></span><button class="btn small" id="trAll">← All songs</button></div><div id="trV"></div><div id="trB"></div></div>`;this.wire();$('trAll').onclick=()=>{TR().cur=null;save();this.halt();this.pcm=null;this.open();$('main').scrollTop=0};$('trName').textContent=d.name;
   const cb={ready:()=>{this.ready=true;const t=this.P.title().replace(/[<>]/g,'').trim().slice(0,60);if(t&&d.auto){d.name=t;delete d.auto;save();$('trName').textContent=t}this.body()},error:c=>{this.err=c;this.halt();this.body()},blocked:()=>this.blocked(),state:s=>this.onState(s),touched:()=>{if(this.mode&&this.mode!=='mark')this.halt()}};
-  if(d.vid&&location.protocol==='file:')this.err='file';else this.P=d.vid?new TubePlayer($('trV'),cb,d.vid):new TunePlayer($('trV'),cb);this.iv=setInterval(()=>this.tick(),40);this.body()}
- list(){const t=TR(),file=location.protocol==='file:',S=t.list.filter(d=>d.vid);
-  this.el.innerHTML=`<div class="card trans">${this.tabs()}<h2 style="margin-top:14px">Write down a song by ear</h2><p class="muted">Paste a YouTube link. You loop a short part, slow it down, and find its home, bass, melody and chords. Then you can reharmonize it.</p>
-   ${file?`<div class="feedback show">YouTube videos can't play in the file on your computer. Open <a href="${SITE}" target="_blank" rel="noopener">the website version</a> in Chrome for that. The practice tune below works here.</div>`:`<div class="row trl"><input type="text" id="trU" placeholder="YouTube link" aria-label="YouTube link" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url"><button class="btn primary" id="trAdd">Open</button></div>`}<div class="say" id="trM" aria-live="polite"></div>
+  this.det=null;this.look=null;this.chk='';if(d.file!=null){const id=d.id;Files.get(id).then(b=>{if(this.gone||!this.d||this.d.id!==id||!$('trV'))return;if(!b){this.err='gone';return this.body()}this.blob=b;this.P=new FilePlayer($('trV'),cb,b)})}else if(d.vid&&location.protocol==='file:')this.err='file';else this.P=d.vid?new TubePlayer($('trV'),cb,d.vid):new TunePlayer($('trV'),cb);this.iv=setInterval(()=>this.tick(),40);this.body()}
+ list(){const t=TR(),file=location.protocol==='file:',S=t.list.filter(d=>d.vid||d.file!=null);
+  this.el.innerHTML=`<div class="card trans">${this.tabs()}<h2 style="margin-top:14px">Write down a song by ear</h2><p class="muted">Paste a YouTube link or open an audio file. You loop a short part, slow it down, and find its home, bass, melody and chords. Then you can reharmonize it.</p>
+   ${file?`<div class="feedback show">YouTube videos can't play in the file on your computer. Open <a href="${SITE}" target="_blank" rel="noopener">the website version</a> in Chrome for that. The practice tune below works here.</div>`:`<div class="row trl"><input type="text" id="trU" placeholder="YouTube link" aria-label="YouTube link" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url"><button class="btn primary" id="trAdd">Open</button></div>`}<div class="row" style="margin-top:12px"><label class="btn trf">🎵 Open an audio file<input type="file" id="trF" accept="audio/*,video/mp4,.mp3,.m4a,.wav,.aac,.ogg,.flac"></label><span class="small muted">With a file, the app can check your ears afterward.</span></div><div class="say" id="trM" aria-live="polite"></div>
    ${S.length?'<h3>Your songs</h3>'+S.map(d=>{const n=d.parts.filter(p=>p.ch).length;return`<div class="row trs"><button class="btn" data-o="${d.id}"><b>${esc(d.name)}</b><small>${d.parts.length?`${n} of ${d.parts.length} chords found`:'Not started'}</small></button><button class="btn small" data-x="${d.id}" aria-label="Remove ${esc(d.name)}">×</button></div>`}).join(''):''}
    <h3>New to this?</h3><p class="muted">Start with the practice tune. It's four chords long, and you can check your answer.</p><button class="btn" id="trT">Open the practice tune</button></div>
-   <div class="card"><p class="muted small" style="margin:0">Videos play in YouTube's own player, so <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube's terms</a> and <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google's privacy policy</a> apply to them. The app can't hear the video, so nothing is marked right or wrong. Your notes stay in this browser.</p></div>`;this.wire();
+   <div class="card"><p class="muted small" style="margin:0">Videos play in YouTube's own player, so <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube's terms</a> and <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google's privacy policy</a> apply to them. The app can't hear a video, so there you compare by ear. Audio files and your notes stay on this device.</p></div>`;this.wire();
+  $('trF').onchange=e=>this.addFile(e.target.files[0]);Files.tidy(t.list.map(d=>d.id));
   const add=()=>{const id=ytId($('trU').value);if(!id){$('trM').textContent=$('trU').value.trim()?'That doesn\'t look like a YouTube link. Copy it from the Share button on the video.':'Paste a link first.';return}const T=TR();let d=T.list.find(d=>d.vid===id);if(!d){d={id:'t'+Date.now().toString(36),vid:id,name:'YouTube song',auto:true,home:null,min:0,sp:1,b:4,parts:[]};T.list.unshift(d)}T.cur=d.id;save();this.open()};
   if($('trAdd')){$('trAdd').onclick=add;$('trU').onkeydown=e=>{if(e.key==='Enter')add()}}
-  this.el.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{TR().cur=b.dataset.o;save();this.open()});this.el.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{const d=TR().list.find(d=>d.id===b.dataset.x);if(!confirm(`Remove "${d.name}" and what you wrote down for it?`))return;const T=TR();T.list=T.list.filter(z=>z!==d);save();this.list()});
+  this.el.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{TR().cur=b.dataset.o;save();this.open()});this.el.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{const d=TR().list.find(d=>d.id===b.dataset.x);if(!confirm(`Remove "${d.name}" and what you wrote down for it?`))return;const T=TR();T.list=T.list.filter(z=>z.id!==d.id);save();Files.drop(d.id);this.list()});
   $('trT').onclick=()=>{const T=TR();if(!T.list.some(d=>d.id==='tune'))T.list.push({id:'tune',vid:'',name:'Practice tune',home:null,min:0,sp:1,b:4,parts:[0,2,4,6].map(a=>newPart(a,a+2))});T.cur='tune';save();this.open()}}
+
+ async addFile(f){if(!f)return;const T=TR(),d={id:'t'+Date.now().toString(36),vid:'',file:f.name.replace(/[<>]/g,'').slice(0,80),name:f.name.replace(/\.[^.]+$/,'').replace(/[<>]/g,'').trim().slice(0,60)||'My song',home:null,min:0,sp:1,b:4,parts:[]};T.list.unshift(d);T.cur=d.id;save();Files.put(d.id,f);this.open()}
+ /* ---- check my ears: only after something has been written down ---- */
+ count(){const d=this.d;return(d.home!=null?1:0)+d.parts.reduce((a,p)=>a+(p.bass!=null)+(p.ch?1:0)+(p.mel.length?1:0),0)}
+ sig(){return JSON.stringify(this.d.parts.map(p=>[p.a,p.b]))}
+ async check(){if(this.busy)return;this.halt();this.busy=true;this.look=null;const id=this.d.id,sig=this.sig(),say=t=>{const e=$('trProg');if(e)e.textContent=t};this.chk='Opening the song…';this.body();await new Promise(r=>setTimeout(r,30));let msg='';
+  try{if(!this.pcm){const buf=await this.blob.arrayBuffer(),OC=window.OfflineAudioContext||window.webkitOfflineAudioContext;let c;try{c=new OC(1,1,22050)}catch(e){c=new OC(1,1,44100)}const ab=await new Promise((ok,no)=>{const p=c.decodeAudioData(buf,ok,no);if(p&&p.then)p.then(ok,no)});let x=new Float32Array(ab.length);for(let k=0;k<ab.numberOfChannels;k++){const z=ab.getChannelData(k);for(let i=0;i<x.length;i++)x[i]+=z[i]/ab.numberOfChannels}
+    if(ab.sampleRate>30000){const y=new Float32Array(x.length>>1);for(let i=0;i<y.length;i++)y[i]=(x[2*i]+x[2*i+1])/2;x=y}if(this.d&&this.d.id===id){this.pcm=x;this.sr=ab.sampleRate>30000?ab.sampleRate/2:ab.sampleRate}}
+   if(this.d&&this.d.id===id){const r=await Detect.run(this.pcm,this.sr,this.d.parts,v=>say('Listening… '+Math.round(v*100)+'%'));if(this.d&&this.d.id===id){this.det=r;this.dsig=sig}}}
+  catch(e){msg='I couldn\'t read the sound in this file. An MP3, M4A or WAV should work.'}
+  this.busy=false;if(App.trainer!==this||!this.d||this.d.id!==id)return;this.chk=msg;this.body()}
+ checkHtml(){const d=this.d,n=this.count(),fresh=this.det&&this.dsig===this.sig();
+  if(this.busy)return`<p class="muted" id="trProg">${this.chk}</p>`;
+  let h=this.chk?`<div class="say">${this.chk}</div>`:'';if(!fresh)return h+(n?`<p class="muted">I'll listen to your parts and compare them with what you wrote down. Only what you've filled in is checked, so nothing is given away.</p><button class="btn primary" id="trChk" ${this.ready?'':'disabled'}>👂 Check my ears</button>`:'<p class="muted">Work something out by ear first, such as home or a bass note. Then come back here to check it.</p>');
+  if(!n)return h+'<p class="muted">Work something out by ear first.</p>';
+  const J=judge(d,this.det),all=[];if(J.home)all.push(J.home);J.parts.forEach(o=>['bass','mel','ch'].forEach(k=>o[k]&&all.push(o[k])));const ok=all.filter(o=>o.s==='ok').length,un=all.filter(o=>o.s==='unsure').length,li=all.length-ok-un;
+  const chip=(o,k,i,t)=>o?`<button class="btn small ck ${o.s} ${this.look&&this.look.k===k&&this.look.i===i?'csel':''}" data-k="${k}" data-i="${i}">${t}<small>${o.s==='ok'?'✓ same':o.s==='listen'?'👂 again':'? can\'t tell'}</small></button>`:`<span class="ck none">–</span>`;
+  h+=`<p><b>${li?`${ok} of ${all.length} match what I hear.`:un?`Everything I could make out matches.`:'Everything matches what I hear.'}</b> ${li?'Tap one marked 👂 to work on it.':'Nice ears.'}</p>${J.home?`<div class="ckr"><span>Home</span>${chip(J.home,'home',-1,KEYN[d.home]+(d.min?' minor':' major'))}</div>`:''}
+   <div class="ckg"><span></span><small>Bass</small><small>Melody</small><small>Chord</small>${d.parts.map((p,i)=>`<span>${i+1}</span>${chip(J.parts[i].bass,'bass',i,p.bass!=null?this.name(p.bass):'')}${chip(J.parts[i].mel,'mel',i,p.mel.map((n,j)=>J.parts[i].mel&&J.parts[i].mel.ok&&!J.parts[i].mel.ok[j]?`<u>${this.name(n.m)}</u>`:this.name(n.m)).join(' '))}${chip(J.parts[i].ch,'ch',i,p.ch?this.cn(p):'')}`).join('')}</div>`;
+  const L=this.look;if(L){const o=L.i<0?J.home:J.parts[L.i]&&J.parts[L.i][L.k],nm={home:'home',bass:'the bass',mel:'the melody',ch:'the chord'}[L.k],where=L.i<0?'':` in part ${L.i+1}`;if(o){const heard=L.k==='home'?`${KEYN[o.heard.r]} ${o.heard.min?'minor':'major'}`:o.heard==null?'':L.k==='bass'?this.name(o.heard):L.k==='mel'?o.heard.slice(0,14).map(m=>this.name(m)).join(' '):this.cn({ch:o.heard});
+    h+=`<div class="feedback show" id="ckLook"><b>${o.s==='ok'?'This matches what I hear':o.s==='listen'?'Worth another listen':'I can\'t tell'}</b><p>${o.s==='ok'?`I hear ${nm}${where} the same way.`:o.s==='unsure'?`I couldn't make out ${nm}${where} clearly enough, so go with your ear.`:L.k==='home'?(o.rel?'I hear the same notes, but a different one as home. Which one feels like rest?':'Play the song again and hum the note it could end on.'):L.k==='mel'?`I didn't find the underlined note${o.ok.filter(z=>!z).length>1?'s':''}. Loop the part slowly and sing along.`:L.k==='bass'?`Loop the part at 50% and hum its lowest note.`:'Play the song, then yours, and listen for what changes.'}</p>${L.show?`<p>I hear <b>${heard}</b>. I can be wrong, above all in a busy mix, so let your ear decide.</p>`:''}
+     <div class="row"><button class="btn small" id="ckGo">${L.i<0?'Go to Home':'Work on part '+(L.i+1)}</button>${L.i>=0?`<button class="btn small" id="ckTurn">⇄ Song, then mine</button>`:''}${o.s==='listen'&&!L.show?'<button class="btn small" id="ckShow">Show what you hear</button>':''}</div></div>`}}
+  return h+'<p class="small muted">I listen for the main notes of each part. I\'m surer about bass and chords than about a melody in a full mix. Small colors like 9ths don\'t count against you.</p>'}
 
  /* ---- playing the song, and playing yours ---- */
  halt(){this.mode=null;this.on=null;clearTimeout(this.tm);clearTimeout(this.bt);if(this.P)this.P.pause();audio.stopAll()}
  toggle(){if(!this.d||!this.P)return;if(this.mode&&this.mode!=='mark'){this.halt();this.body()}else if(!this.mode&&this.p)this.song('song')}
  /* play one part of the song, then do what comes next */
  seg(a,b,next){this.on={a,b,next,t:performance.now(),in:false};this.P.rate(this.d.sp);this.P.seek(a);this.P.play();clearTimeout(this.bt);this.bt=setTimeout(()=>{if(this.on&&!['playing','buffering'].includes(this.P.state()))this.blocked()},3000)}
- blocked(){if(!this.mode)return;this.halt();this.msg='Press play on the video itself once. After that, these buttons can control it.';this.body()}
+ blocked(){if(!this.mode)return;this.halt();this.msg='Press play on the song itself once. After that, these buttons can control it.';this.body()}
  song(mode){const p=this.p;if(!p||!this.ready)return;this.halt();audio.resume();Mic.rest();this.ear=false;this.msg='';this.mode=mode;
   const go=()=>{if(mode==='turn')this.mode='turn';this.seg(p.a,p.b,()=>{if(mode==='turn'){this.P.pause();this.mine(p,()=>this.loop?go():this.end())}else if(this.loop)go();else this.end()})};go();this.body()}
  end(){this.halt();this.body()}
@@ -2143,7 +2235,7 @@ class TransPage{
  has(p){return!!p&&(p.bass!=null||p.mel.length>0||!!p.ch)}
 
  /* ---- marking where the chords change ---- */
- startMark(){this.halt();audio.resume();Mic.rest();const P=this.d.parts;this.msg='';this.mode='mark';this.from=null;this.P.rate(this.d.sp);if(P.length)this.P.seek(Math.max(0,P[P.length-1].b-2));this.P.play();clearTimeout(this.bt);this.bt=setTimeout(()=>{if(this.mode==='mark'&&!['playing','buffering'].includes(this.P.state())){this.msg='Press play on the video, then tap Mark.';this.body()}},3000);this.body()}
+ startMark(){this.halt();audio.resume();Mic.rest();const P=this.d.parts;this.msg='';this.mode='mark';this.from=null;this.P.rate(this.d.sp);if(P.length)this.P.seek(Math.max(0,P[P.length-1].b-2));this.P.play();clearTimeout(this.bt);this.bt=setTimeout(()=>{if(this.mode==='mark'&&!['playing','buffering'].includes(this.P.state())){this.msg='Press play on the song, then tap Mark.';this.body()}},3000);this.body()}
  mark(){if(this.mode!=='mark')return;const t=+this.P.time().toFixed(2),P=this.d.parts;if(this.from==null){this.from=t;if(P.length&&Math.abs(P[P.length-1].b-t)<0.35)this.from=P[P.length-1].b}else{if(t-this.from<0.4)return;P.push(newPart(this.from,t));this.from=t;this.sel=P.length-1;save();if(P.length>=MAXPARTS)return this.doneMark('That\'s the most it can hold: '+MAXPARTS+' parts.')}this.body()}
  doneMark(m){if(this.mode!=='mark')return;const t=this.P.time(),P=this.d.parts;if(this.from!=null&&P.length<MAXPARTS&&t-this.from>=0.4)P.push(newPart(this.from,+t.toFixed(2)));P.sort((a,b)=>a.a-b.a);save();this.halt();this.sel=0;this.msg=m||(P.length?'Loop each part to check where it starts and ends.':'');this.body()}
  nudge(k,v){const P=this.d.parts,i=this.sel,p=P[i],o=p[k],n=+(o+v).toFixed(2),j=k==='a'?i-1:i+1,q=P[j],tied=q&&Math.abs((k==='a'?q.b:q.a)-o)<0.011;if(n<0||(k==='a'?p.b-n:n-p.a)<0.3||tied&&(k==='a'?n-q.a:q.b-n)<0.3)return;p[k]=n;if(tied)q[k==='a'?'b':'a']=n;save();this.song('song')}
@@ -2171,16 +2263,17 @@ class TransPage{
  /* ---- the screen under the video ---- */
  got(p){return this.step===2?(p.bass==null?'–':this.name(p.bass)):this.step===3?(p.mel.length?p.mel.map(n=>this.name(n.m)).join(' '):'–'):this.step===4?(p.ch?this.cn(p):'–'):(p.b-p.a).toFixed(1)+' s'}
  body(){const d=this.d;if(!d||!$('trB'))return;const P=d.parts,st=this.step,M=this.mode;if(this.sel>=P.length)this.sel=Math.max(0,P.length-1);const p=P[this.sel];if(this.ns!=null&&(!p||!p.mel[this.ns]||st!==3))this.ns=null;setKey(d.home,d.home==null?null:KEYN[d.home]+(d.min?' minor':''));
-  if(this.err){const E=this.err,go=`<a href="https://www.youtube.com/watch?v=${d.vid}" target="_blank" rel="noopener">Open it on YouTube</a>`;if(this.P&&E==='load')$('trV').innerHTML='';
+  if(this.err){const E=this.err;if(E==='gone'||E==='audio'){$('trB').innerHTML=`<div class="feedback show">${E==='gone'?`Choose <b>${esc(d.file)}</b> again to keep working on it. Your notes are still here, but this browser no longer has the sound.`:'This browser can\'t play that file. An MP3, M4A or WAV should work.'}</div><label class="btn trf primary">Choose the file<input type="file" id="trF" accept="audio/*,video/mp4,.mp3,.m4a,.wav,.aac,.ogg,.flac"></label>`;$('trF').onchange=async e=>{const f=e.target.files[0];if(f){Files.put(d.id,f);this.pcm=null;this.open()}};return}const go=`<a href="https://www.youtube.com/watch?v=${d.vid}" target="_blank" rel="noopener">Open it on YouTube</a>`;if(this.P&&E==='load')$('trV').innerHTML='';
    $('trB').innerHTML=`<div class="feedback show">${E==='file'?`YouTube videos can't play in the file on your computer. Open <a href="${SITE}" target="_blank" rel="noopener">the website version</a> in Chrome and paste the link there: <b>https://youtu.be/${d.vid}</b>`:E===101||E===150?`The owner of this video doesn't let it play outside YouTube. Try another upload of the same song, such as a live or lyric video. ${go}`:E===100?'This video is private or was removed. Try another one.':E===2?'That link doesn\'t lead to a video. Copy it again from YouTube.':E==='load'?'I can\'t reach YouTube. Check your internet connection.':`YouTube couldn't play this video here (error ${esc(E)}). ${go}`}</div>${E==='load'?'<button class="btn" id="trRe">Try again</button>':''}`;if($('trRe'))$('trRe').onclick=()=>this.open();return}
   const dis=this.ready?'':'disabled',chip=P.map((q,i)=>`<button class="btn tp ${i===this.sel?'csel':''}" data-i="${i}"><small>${i+1} · ${mmss(q.a).slice(0,-2)}</small><b>${this.got(q)}</b></button>`).join(''),nt=(k)=>`<b>${this.name(k)}</b>${d.home!=null?` <span class="muted">(${this.deg(k)})</span>`:''}`;
   let h='';if(M!=='mark'&&P.length)h+=`<div class="row trp"><button class="btn ${M==='song'?'csel':'primary'}" id="trGo" ${dis}>${M==='song'?'■ Stop':'▶ Part '+(this.sel+1)}</button><button class="btn ${this.loop?'csel':''}" id="trLoop" aria-pressed="${this.loop}">Loop</button>${[0.5,0.75,1].map(s=>`<button class="btn sp ${s===d.sp?'csel':''}" aria-pressed="${s===d.sp}" data-sp="${s}">${s*100}%</button>`).join('')}</div>`;
-  if(M!=='mark'&&P.length)h+=`<div class="tsteps">${TSTEP.map((x,i)=>`<button class="btn small ${i===st?'csel':''}" data-st="${i}" >${x}</button>`).join('')}</div>`;
-  if(P.length&&st!==1)h+=`<div class="tparts">${chip}</div>`;
+  if(M!=='mark'&&P.length)h+=`<div class="tsteps ${d.file!=null?'six':''}">${TSTEP.slice(0,d.file!=null?6:5).map((x,i)=>`<button class="btn small ${i===st?'csel':''}" data-st="${i}" >${x}</button>`).join('')}</div>`;
+  if(P.length&&st!==1&&(st<5||M==='mark'))h+=`<div class="tparts">${chip}</div>`;
   const cmp=this.has(p)?`<div class="row trc"><button class="btn ${M==='mine'?'csel':''}" id="trMine">${M==='mine'?'■ Stop':'▶ Mine'}</button><button class="btn ${M==='turn'?'csel':''}" id="trTurn" ${dis}>${M==='turn'?'■ Stop':'⇄ Song, then mine'}</button></div>`:'',where=G()?'on the frets':isPhone()?'on the keys below':'on your piano or the keys below',ear=G()?`<button class="btn small ${this.ear?'csel':''}" id="trEar">${this.ear?'■ Stop listening':'🎸 Listen to my guitar'}</button>`:'',wr=`<div class="row small muted"><label><input type="checkbox" id="trW" ${this.write?'checked':''}> Write down what I play</label>${ear}</div>`,say=this.msg?`<div class="say" aria-live="polite">${this.msg}</div>`:'';
   if(M==='mark')h+=`<p>${this.from==null?'Tap <b>Mark</b> where the first part starts.':`Part ${P.length+1} is running. Tap <b>Mark</b> when the chord changes.`} <span class="muted" id="trNow"></span></p><div class="row trm"><button class="btn primary" id="trMark">Mark</button><button class="btn" id="trDone">Done</button></div>${say}`;
   else if(st===0)h+=(P.length?`${say}<div class="tnud"><span>Start <b>${mmss(p.a)}</b></span><button class="btn small" data-n="a,-0.1" aria-label="Start earlier">−</button><button class="btn small" data-n="a,0.1" aria-label="Start later">+</button><span>End <b>${mmss(p.b)}</b></span><button class="btn small" data-n="b,-0.1" aria-label="End earlier">−</button><button class="btn small" data-n="b,0.1" aria-label="End later">+</button></div><div class="row trx"><button class="btn small" id="trSplit" ${P.length>=MAXPARTS||p.b-p.a<0.8?'disabled':''}>Split in two</button><button class="btn small" id="trDel">Delete part</button>${P.length<MAXPARTS?`<button class="btn small" id="trMk" ${dis}>+ Mark more</button>`:''}</div>`
-    :`<p class="muted">Pick a short stretch, such as the first line. Move the video to just before it, then press the button and tap <b>Mark</b> every time the chord changes.</p>${say}<button class="btn primary" id="trMk" ${dis}>${this.ready?'Start marking':'Loading the video…'}</button>`);
+    :`<p class="muted">Pick a short stretch, such as the first line. Move the song to just before it, then press the button and tap <b>Mark</b> every time the chord changes.</p>${say}<button class="btn primary" id="trMk" ${dis}>${this.ready?'Start marking':'Loading the song…'}</button>`);
+  else if(st===5)h+=this.checkHtml();
   else if(st===1)h+=`<p class="muted">Play the song and hum the note that feels like rest. Then find that note ${where}.</p>${say}${d.home!=null?`<p>Home is <b>${KEYN[d.home]}</b>. Does it sound bright or dark?</p><div class="row"><button class="btn small ${d.min?'':'csel'}" data-min="0">Major</button><button class="btn small ${d.min?'csel':''}" data-min="1">Minor</button><button class="btn small" id="trHome">▶ Hear home</button></div><p class="muted small">Play the song again. If it could end on this chord, you've found home.</p>`:''}${wr}`;
   else if(st===2)h+=`<p class="muted">Loop part ${this.sel+1} and find its lowest note ${where}. Any octave counts.</p>${say}${p.bass!=null?`<p>Bass: ${nt(p.bass)}</p>`:''}${cmp}${wr}`;
   else if(st===3)h+=`<p class="muted">Loop part ${this.sel+1} and find its melody ${where}, one note at a time.</p>${say}<div class="row tmel">${p.mel.map((n,i)=>`<button class="btn mn ${i===this.ns?'csel':''}" data-m="${i}"><b>${this.name(n.m)}</b>${d.home!=null?`<small>${this.deg(n.m)}</small>`:''}</button>`).join('')}${p.mel.length?`<button class="btn small" id="trBk">${this.ns!=null?'Delete note':'⌫ Last note'}</button>`:''}</div>${this.ns!=null?'<p class="small muted">Play the right note to change this one.</p>':''}${cmp}<div class="row"><button class="btn small ${M==='rec'?'csel':''}" id="trRec" ${dis}>${M==='rec'?'● Play along now…':'● Play it along with the song'}</button></div><p class="small muted">Playing along keeps the rhythm. It replaces the notes in this part.</p>${wr}`;
@@ -2197,6 +2290,7 @@ class TransPage{
   if($('trW'))$('trW').onchange=e=>{this.write=e.target.checked};on('trEar',()=>this.listen());on('trMine',()=>this.mode==='mine'?this.end():this.playMine());on('trTurn',()=>this.mode==='turn'?this.end():this.song('turn'));
   all('.mn',x=>{this.ns=this.ns===+x.m?null:+x.m;this.msg='';if(!this.mode){audio.resume();audio.piano(p.mel[+x.m].m,audio.now()+0.01,0.8,0.9,audio.sfx)}this.body()});on('trBk',()=>{p.mel.splice(this.ns!=null?this.ns:p.mel.length-1,1);this.ns=null;this.msg='';save();this.body()});on('trRec',()=>this.mode==='rec'?this.end():this.record());
   all('[data-c]',x=>this.setCh(x.c));const any=()=>{if($('trTy').value)this.setCh($('trR').value+':'+$('trTy').value)};if($('trR')){$('trR').onchange=any;$('trTy').onchange=any}if($('trBt'))$('trBt').onchange=e=>{d.b=+e.target.value;save()};
+  on('trChk',()=>this.check());all('.ck[data-k]',x=>{this.look={k:x.k,i:+x.i};if(+x.i>=0){if(this.mode)this.halt();this.sel=+x.i}this.body();const e=$('ckLook');if(e)e.scrollIntoView({block:'nearest'})});on('ckShow',()=>{this.look.show=true;this.body()});on('ckTurn',()=>this.mode==='turn'?this.end():this.song('turn'));on('ckGo',()=>{const L=this.look;this.halt();this.step={home:1,bass:2,mel:3,ch:4}[L.k];if(L.i>=0){this.sel=L.i;this.body();this.song('song')}else this.body();$('main').scrollTop=0});
   on('trAllM',()=>this.playMine(true));on('trSend',()=>this.send());on('trOpen',()=>{CR().song=d.sent;save();go('reharm')});
   on('trAns',()=>{this.msg=st===1?'Home is <b>F</b>, and it\'s major.':st===2?'Bass: <b>F · D · B♭ · C</b>':st===3?'Melody: <b>A G · F A · B♭ F · G E</b>':'Chords: <b>F · Dm · B♭ · C</b>';this.body()})}
 }
@@ -2390,7 +2484,7 @@ function renderProgress(main){
   ${G()?'':techProgress()}
   <div class="card"><h3>Recent ear sessions</h3>${ses.length?`<table><tr><th>Date</th><th>Minutes</th><th>Score</th></tr>${ses.map(s=>`<tr><td>${new Date(s.d).toLocaleString()}</td><td>${s.min}</td><td>${s.c}/${s.n}</td></tr>`).join('')}</table>`:'<p class="muted">No sessions yet.</p>'}</div>
   ${backupCard()}<div class="card"><h3>Reset</h3><p class="muted small">This clears piano and guitar progress in this browser.</p><button class="btn small" id="resetAll">Reset all progress</button></div>`;
- $('resetAll').onclick=()=>{if(confirm('Reset all levels, tempos, chords, saved versions and history?')){store.m={};store.sessions=[];store.tech={};store.ch={};store.mv={};store.g={};store.cr={};save();renderProgress(main)}};wireBackup(main);
+ $('resetAll').onclick=()=>{if(confirm('Reset all levels, tempos, chords, saved versions and history?')){store.m={};store.sessions=[];store.tech={};store.ch={};store.mv={};store.g={};store.cr={};Files.tidy([]);save();renderProgress(main)}};wireBackup(main);
 }
 function renderSetup(main){
  main.innerHTML=`<div class="card"><h2>Setup &amp; piano check</h2>
