@@ -155,7 +155,7 @@ html:has(.phone){touch-action:pan-x pan-y}.phone main *,.phone nav *,.phone head
 .tparts{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0;max-width:640px}.tp{padding:5px 3px;min-width:0;text-align:center}.tp small{display:block;font-size:11.5px;color:var(--muted)}.tp b{font-size:14.5px;overflow-wrap:anywhere;line-height:1.25;display:block}
 .trm{gap:10px;max-width:640px}.trm #trMark{flex:3;min-height:84px;font-size:22px;touch-action:none}.trm #trDone{flex:1;min-height:84px}
 .tnud{display:grid;grid-template-columns:1fr 52px 52px;gap:8px;align-items:center;max-width:320px;margin:10px 0}.tch{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0;max-width:640px}.tch .btn{padding:7px 4px;min-width:0}.tch b{display:block;overflow-wrap:anywhere}
-.tmel{gap:6px;margin:8px 0;min-height:46px}.tany{margin:10px 0}.trc{margin:10px 0}.trz{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}.trans .say:empty{min-height:0;margin:4px 0}
+.tmel{gap:6px;margin:8px 0;flex-wrap:nowrap!important;overflow-x:auto;-webkit-overflow-scrolling:touch}.tmel:empty{display:none}.tmel .btn{flex:none}.tway{gap:6px;flex-wrap:nowrap!important;max-width:460px}.tway .btn{flex:1;white-space:nowrap}.trk{gap:6px;margin:8px 0}.tpic{position:relative;height:56px;background:#12151b;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:8px 0;max-width:640px}.tpic i{position:absolute;top:0;bottom:0;border-left:1px dashed #3a4252}.tany{margin:10px 0}.trc{margin:10px 0}.trz{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}.trans .say:empty{min-height:0;margin:4px 0}
 .phone .ctabs .btn{font-size:13px;padding:5px 3px;flex:1 1 auto}.phone .trp{flex-wrap:nowrap;gap:5px}.phone .trp .btn{padding:7px 5px;flex:1 1 auto;white-space:nowrap}.phone .tsteps{gap:5px;margin:10px 0}.phone .tsteps .btn{font-size:13px}.phone .trc .btn,.phone .trz .btn{flex:1;white-space:nowrap}.phone .trans p{margin:8px 0}
 .phone .opened .ctabs{display:none}.phone .opened .trt{margin-top:0}.phone .tparts{display:flex;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:2px}.phone .tp{flex:0 0 78px}
 .trf{position:relative;overflow:hidden;display:inline-flex;align-items:center}.trf input{position:absolute;inset:0;opacity:0;font-size:0;cursor:pointer}.trau{width:100%;max-width:640px;height:54px;display:block}
@@ -478,13 +478,13 @@ class HumEar{
  constructor(sr){this.sr=sr;this.reset()}
  reset(){this.h=[];this.last=null;this.off=null;this.cur=null;this.quiet=0}
  feed(buf,t){let e=0;for(let i=buf.length-2048;i<buf.length;i++)e+=buf[i]*buf[i];e=Math.sqrt(e/2048);this.level=e;const p=e>0.004?pitchOf(buf,this.sr):null;
-  if(!p||p.clarity<0.8||p.f<75||p.f>900){this.cur=null;if(++this.quiet>=3){this.h=[];this.last=null}return null}
-  this.quiet=0;let m=69+12*Math.log2(p.f/440);const r0=Math.round(m-(this.off||0));this.cur={f:p.f,m,r:r0,cents:Math.round((m-(this.off||0)-r0)*100)};
+  if(!p||p.clarity<0.8||p.f<75||p.f>900){this.cur=null;if(++this.quiet>=3){this.h=[];this.last=null;if(this.open){this.open=false;return{end:this.lt}}}return null}
+  this.quiet=0;this.lt=t;let m=69+12*Math.log2(p.f/440);const r0=Math.round(m-(this.off||0));this.cur={f:p.f,m,r:r0,cents:Math.round((m-(this.off||0)-r0)*100)};
   this.h.push({m,t});while(this.h.length&&t-this.h[0].t>300)this.h.shift();if(t-this.h[0].t<240||this.h.length<5)return null;
   const s=this.h.map(x=>x.m).sort((a,b)=>a-b),md=s[s.length>>1];if(s[s.length-2]-s[1]>0.8)return null;
   if(this.last!=null&&Math.abs(md-this.last)<0.7)return null;
   if(this.off==null){this.off=md-Math.round(md)}else{const x=md-this.off;this.off+=(x-Math.round(x))*0.25}
-  this.last=md;return{note:Math.round(md-this.off)}}
+  this.last=md;this.open=true;const i=Math.max(0,this.h.findIndex(x=>Math.abs(x.m-md)<0.5)),a=this.h[i].t,z=this.h[i-1]&&a-this.h[i-1].t>70?this.h[i-1].t:a;return{note:Math.round(md-this.off),time:a,before:z}}
 }
 /* turns a stream of short sound windows into "this note was just plucked" */
 class Hearing{
@@ -554,7 +554,7 @@ const Mic={on:false,cur:null,ear:null,tok:0,deaf:0,stream:null,denied:false,
   if(this.ear==='pluck'||this.ear==='tune'){
    if(now<this.deaf){this.H.reset();this.cur=null;return}
    const e=this.H.feed(this.buf,now);this.cur=this.H.cur;if(e&&this.ear)Input.heard(e.note,e.cents,now);this.label();return}
-  if(this.ear==='hum'){if(now<this.deaf){this.U.h=[];this.U.last=null;this.cur=null;return}const e=this.U.feed(this.buf,now);this.cur=this.U.cur;if(e)Bus.emit('sung',{note:e.note,cents:0});this.label();return}
+  if(this.ear==='hum'){if(now<this.deaf){this.U.h=[];this.U.last=null;this.cur=null;return}const e=this.U.feed(this.buf,now);this.cur=this.U.cur;if(e)Bus.emit('sung',{...e,cents:0});this.label();return}
   if(this.ear!=='voice'){this.cur=null;return}
   const f=autoCorrelate(this.buf.subarray(2048),audio.ctx.sampleRate);
   if(f>65&&f<1100){const m=69+12*Math.log2(f/440);const r=Math.round(m);this.cur={f,m,r,cents:Math.round((m-r)*100)};
@@ -1910,9 +1910,9 @@ function attach(out,R){out.forEach(o=>o.ev=[]);const ev=(r,a)=>{const e=[r.m,Mat
  out.forEach(o=>{if(o.main)o.ev.push(ev(o.main,o.a))});R.forEach(r=>{if(out.some(o=>o.main===r))return;const own=out.filter(o=>o.a<=r.on+60).pop()||out[0];if(own&&own.ev.length<24)own.ev.push(ev(r,own.a))});
  return out.map(o=>[o.x[0],o.x[1],[Math.round(o.s),o.ev]])}
 /* and back again, so the written version can be worked out afresh at another speed */
-function toRaw(n,bt){const R=[],M=[];let t=0;n.forEach(x=>{soundsOf(x,bt).forEach((e,i)=>{const r={m:e[0],on:t+e[1],end:t+e[1]+e[2],off:t+e[1]+(e[4]!=null?e[4]:e[2]),v:e[3]};R.push(r);if(!i&&x[0]!=null){r.main=true;M.push(r)}});t+=spanOf(x,bt)});return{R:R.sort((a,b)=>a.on-b.on),M}}
+function toRaw(n,bt){const R=[],M=[];let t=0;n.forEach(x=>{soundsOf(x,bt).forEach((e,i)=>{const r={m:e[0],on:t+e[1],end:t+e[1]+e[2],off:t+e[1]+(e[4]!=null?e[4]:e[2]),v:e[3]};R.push(r);if((!i||e[5])&&x[0]!=null){r.main=true;M.push(r)}});t+=spanOf(x,bt)});return{R:R.sort((a,b)=>a.on-b.on),M}}
 /* for playing with chords: the melody in real time, and where every written beat falls in it */
-function realTime(u){const bt=60000/u.bpm,ev=[],map=[];let b=-u.pk,t=0;u.n.forEach(x=>{map.push([b,t]);if(x[0]!=null){const e=soundsOf(x,bt)[0];if(e)ev.push([e[0],t+e[1],e[2],e[3],b])}t+=spanOf(x,bt);b+=x[1]});map.push([b,t]);
+function realTime(u){const bt=60000/u.bpm,ev=[],map=[];let b=-u.pk,t=0;u.n.forEach(x=>{map.push([b,t]);if(x[0]!=null)soundsOf(x,bt).forEach((e,i)=>{if(!i||e[5])ev.push([e[0],t+e[1],e[2],e[3],b])});t+=spanOf(x,bt);b+=x[1]});map.push([b,t]);
  const at=q=>{const L=map.length;if(q<=map[0][0])return map[0][1]+(q-map[0][0])*bt;if(q>=b)return t+(q-b)*bt;let i=0;while(i<L-2&&map[i+1][0]<=q)i++;const[p,s]=map[i],[p2,s2]=map[i+1];return p2>p?s+(s2-s)*(q-p)/(p2-p):s};return{ev,at}}
 const softly=v=>Math.min(1,v/127*1.15);
 /* saved ones; built when first asked for */
@@ -1930,7 +1930,7 @@ class MelodyPage{
   if(arg==='new'&&!(c.draft&&!c.draft.id&&this.valid(c.draft)&&c.draft.n.length))c.draft=null;
   if(arg&&arg!=='new'){const u=mine()&&c.mine.find(m=>m.id===arg);if(u)c.draft={...JSON.parse(JSON.stringify(u)),auto:false}}
   if(!this.valid(c.draft))c.draft={id:null,name:'',key:0,min:0,b:4,bpm:92,pk:0,n:[],auto:true};
-  this.len=c.ln==='play'||LENS.includes(c.ln)?c.ln:'play';this.sustain=true;this.take=null;const u1=Bus.on('noteoff',e=>this.offNote(e)),u2=Bus.on('pedal',(d,t)=>this.foot(d,t));this.un=()=>{u1();u2();clearTimeout(this.rt)};this.sel=null;this.hist=[];this.msg='';this.rec=null;this.ear=null;this.buf=[];this.render()}
+  this.len='play';this.sustain=true;this.take=null;const u1=Bus.on('noteoff',e=>this.offNote(e)),u2=Bus.on('pedal',(d,t)=>this.foot(d,t));this.un=()=>{u1();u2();clearTimeout(this.rt)};this.sel=null;this.hist=[];this.msg='';this.rec=null;this.ear=null;this.buf=[];this.render()}
  valid(d){return!!d&&typeof d==='object'&&typeof d.name==='string'&&Array.isArray(d.n)&&(d.n.length===0||okMine({...d,id:'u1'}))&&[2,3,4].includes(d.b)}
  get d(){return CR().draft} get L(){return this.len==='play'?1:this.len}
  destroy(){clearTimeout(this.tm);this.un();this.endRec(true);this.stopEar();audio.stopAll()}
@@ -1944,24 +1944,26 @@ class MelodyPage{
   if(this.beats()+this.L>MAXBARS*d.b){this.msg=`That's the most it can hold: ${MAXBARS} bars.`;return this.render()}
   this.keep();if(this.sel!=null&&this.ins){d.n.splice(this.sel+1,0,[m,this.L]);this.sel++}else d.n.push([m,this.L]);this.changed()}
  del(){const d=this.d;if(!d.n.length)return;this.keep();d.n.splice(this.sel!=null?this.sel:d.n.length-1,1);this.sel=null;this.ins=false;this.msg='';this.changed()}
- setLen(v){this.take=null;if(this.sel==null||this.ins){this.len=v;CR().ln=v;save()}else if(v!=='play'){const old=this.d.n[this.sel][1];if(this.beats()+v-old<=MAXBARS*this.d.b){this.keep();const x=this.d.n[this.sel],f=v/x[1];if(x[2]){x[2][0]=Math.round(x[2][0]*f);const e=x[0]!=null&&x[2][1]&&x[2][1][0];if(e){e[2]=Math.round(e[2]*f);if(e[4]!=null)e[4]=Math.round(e[4]*f)}}x[1]=v}return this.changed()}this.render()}
+ setLen(v){this.take=null;if(this.sel==null||this.ins){this.len=v}else if(v!=='play'){const old=this.d.n[this.sel][1];if(this.beats()+v-old<=MAXBARS*this.d.b){this.keep();const x=this.d.n[this.sel],f=v/x[1];if(x[2]){x[2][0]=Math.round(x[2][0]*f);const e=x[0]!=null&&x[2][1]&&x[2][1][0];if(e){e[2]=Math.round(e[2]*f);if(e[4]!=null)e[4]=Math.round(e[4]*f)}}x[1]=v}return this.changed()}this.render()}
  /* two notes landing together count once, as the top one */
  onNote(e){const cal=e.src==='midi'?S.calib:0;if(this.rec){this.rec.hits.push({m:e.note,on:e.time-cal,cal,off:null,v:e.vel});return}
   if(e.src==='mic'&&this.ear!=='pluck')return;if(this.len==='play'&&this.sel==null)return this.live(e,cal);if(e.src!=='mic')audio.timers.length&&this.playing&&this.stopPlay();
+  if(this.len==='play'&&this.sel!=null&&!this.ins){let F=this.fix;if(!F||F.i!==this.sel||e.time-F.ev[F.ev.length-1].time>1500)F=this.fix={i:this.sel,s:JSON.stringify([this.d.n,this.d.pk]),h:this.hist.length,ev:[]};F.ev.push({...e,off:null});if(F.ev.length>=3){clearTimeout(this.tm);this.buf=[];[this.d.n,this.d.pk]=JSON.parse(F.s);this.hist.length=Math.min(this.hist.length,F.h);this.sel=null;this.fix=null;F.ev.forEach(x=>{this.live(x,cal);if(x.off!=null)this.offNote({note:x.note,time:x.off})});return}}
   this.buf.push(e.note);clearTimeout(this.tm);this.tm=setTimeout(()=>{const m=Math.max(...this.buf);this.buf=[];this.add(m)},60)}
  /* ---- as you play it: how long each key is held and the silence between notes become the rhythm ---- */
  live(e,cal){if(this.playing)this.stopPlay();const d=this.d,on=e.time-cal;let T=this.take;/* the silence is kept too, unless the player clearly stopped */if(T){const last=Math.max(...T.raw.map(r=>r.off!=null?r.off:r.mic?r.on:on));if(on-last>6000)T=null}
   if(!T){if(this.beats()+0.25>MAXBARS*d.b){this.msg=this.full();return this.render()}this.keep();T=this.take={at:d.n.length,free:!d.n.some(x=>x[0]!=null),raw:[],ped:[{t:-1e9,d:Input.pedal}]}}
   const dup=T.raw.find(r=>r.m===e.note&&r.off==null);if(dup)dup.off=on;T.raw.push({m:e.note,on,cal,off:null,v:e.vel,mic:e.src==='mic'});this.msg='';this.write()}
  full(){return`That's the most it can hold: ${MAXBARS} bars.`}
- offNote(e){const H=this.rec?this.rec.hits:this.take?this.take.raw:null;if(!H)return;const h=H.filter(r=>r.m===e.note&&r.off==null).pop();if(h){h.off=Math.max(h.on+1,e.time-(h.cal||0));if(!this.rec)this.write()}}
+ offNote(e){const q=this.fix&&this.fix.ev.find(x=>x.note===e.note&&x.off==null);if(q)q.off=e.time;const H=this.rec?this.rec.hits:this.take?this.take.raw:null;if(!H)return;const h=H.filter(r=>r.m===e.note&&r.off==null).pop();if(h){h.off=Math.max(h.on+1,e.time-(h.cal||0));if(!this.rec)this.write()}}
  foot(d,t){const T=this.rec||this.take;if(!T)return;T.ped.push({t:(t||performance.now())-S.calib,d});if(!this.rec)this.write()}
  write(){const T=this.take,d=this.d,now=performance.now(),raw=T.raw.map(r=>({...r}));raw.forEach(r=>{if(r.mic&&r.off==null){const x=raw.find(z=>z.on>r.on);r.off=x?x.on:r.on+800}});const R=ringOut(raw,T.ped,now),M=melodyLine(R,now);if(T.free){const b=beatFrom(M,now);if(b)d.bpm=b}
   const N=toItems(R,M,60000/d.bpm,now);d.n.length=T.at;let room=MAXBARS*d.b-this.beats();for(const x of N){if(room<0.25)break;d.n.push(x);if(x[1]>room)x[1]=room;room-=x[1]}if(room<0.25){this.take=null;this.msg=this.full()}
   /* the picture can wait a moment; the next key can't */clearTimeout(this.rt);this.rt=setTimeout(()=>{if(App.trainer===this&&!this.rec)this.changed()},90)}
  /* another speed: the playing stays the same, only its written lengths are worked out again */
  respeed(v){const d=this.d,was=60000/d.bpm;if(hasX(d.n)&&d.n.every(x=>x[2])){this.keep();const{R,M}=toRaw(d.n,was),lead=d.n[0][0]==null&&M[0]?M[0].on:0,bt=60000/v,N=toItems(R,M,bt,0);d.bpm=v;d.pk=Math.min(d.b-0.5,Math.round(d.pk*was/bt*2)/2);if(lead>0)N.unshift([null,qLen(lead/bt),[Math.round(lead)]]);let room=MAXBARS*d.b+d.pk;d.n=[];for(const x of N){if(room<0.25)break;if(x[1]>room)x[1]=room;d.n.push(x);room-=x[1]}if(room<0.25)this.msg=this.full()}else{d.bpm=v}this.changed()}
- onSung(e){if(this.ear==='hum')this.add(e.note)}
+ /* a hummed note is known a moment after it starts, so it comes with its own time */
+ onSung(e){if(this.ear!=='hum')return;if(this.len!=='play'||this.sel!=null)return e.end||this.add(e.note);const T=this.take,t=e.end||e.before;if(T)T.raw.forEach(r=>{if(r.off==null)r.off=Math.max(r.on+60,t)});if(e.end){if(T)this.write()}else this.live({note:e.note,time:e.time,vel:90,src:'hum'},0)}
  stopPlay(){this.playing=false;audio.stopAll();this.el.querySelectorAll('.mn.now').forEach(x=>x.classList.remove('now'))}
  play(){if(this.rec)return;this.take=null;const d=this.d;if(!d.n.length)return;this.stopEar();audio.stopAll();this.playing=true;const bus=audio.bus(),bt=60/d.bpm;let t=audio.now()+0.12;
   const exact=hasX(d.n)&&!d.tidy,T0=t;let end=0;/* a first note played ahead of the beat still gets its place */if(exact)t-=Math.min(0,...soundsOf(d.n[0],bt*1000).map(e=>e[1]))/1000;d.n.forEach((x,i)=>{if(exact)soundsOf(x,bt*1000).forEach(e=>{const at=Math.max(T0,t+e[1]/1000),L=Math.max(0.05,e[2]/1000);audio.piano(e[0],at,L,x[2]?softly(e[3]):0.85,bus);end=Math.max(end,at+L)});else if(x[0]!=null)audio.piano(x[0]<48?x[0]+12*Math.ceil((48-x[0])/12):x[0],t,x[1]*bt*0.98,0.85,bus);audio.later(()=>this.el.querySelectorAll('.mn').forEach(b=>b.classList.toggle('now',+b.dataset.i===i)),t);t+=exact?spanOf(x,bt*1000)/1000:x[1]*bt});t=Math.max(t,end);
@@ -2004,14 +2006,14 @@ class MelodyPage{
   let pos=-d.pk,html='';d.n.forEach((x,i)=>{if(pos===0||pos>0&&pos%d.b===0)html+=`<span class="mbar">${pos/d.b+1}</span>`;else if(i&&pos>0&&Math.floor(pos/d.b)>Math.floor((pos-d.n[i-1][1])/d.b)&&pos-d.n[i-1][1]>=0)html+=`<span class="mbar">${Math.floor(pos/d.b)+1}</span>`;
    html+=`<button class="btn mn ${i===this.sel?'csel':''}" data-i="${i}" aria-label="${x[0]==null?'Rest':midName(x[0],d.key,d.min)}, ${lenL(x[1])} beats"><b>${x[0]==null?'–':midName(x[0],d.key,d.min)}</b><small>${lenL(x[1])}</small></button>`;pos+=x[1]});
   const use=sl&&!this.ins?sl[1]:this.len,where=ph||G()?(G()?'on the fretboard below':'on the keys below'):'on your piano or the keys below';
-  const hint=R?'Count-in…':this.msg?this.msg:this.ear==='hum'?'🎤 Hum one note at a time, with a tiny gap between them. Hold each for about half a second.':this.ear==='pluck'?'🎸 Pluck one note at a time.':sl?(this.ins?'Play the note to add here.':'Play a key to change this note, or pick a new length.'):this.len==='play'?(d.n.length?'':`Play it ${where}, the way it goes. It keeps every note as you play it.`):d.n.length?'':`Pick a length, then play a note ${where}.`;
+  const hint=R?'Count-in…':this.msg?this.msg:this.ear==='hum'?'🎤 Hum it the way it goes, with a tiny gap between notes. Notes shorter than about a third of a second can get lost.':this.ear==='pluck'?'🎸 Pluck one note at a time.':sl?(this.ins?'Play the note to add here.':'Play a key to change this note, or pick a new length.'):this.len==='play'?(d.n.length?'':`Play it ${where}, the way it goes. It keeps every note as you play it.`):d.n.length?'':`Pick a length, then play a note ${where}.`;
   this.el.innerHTML=`<div class="card"><div class="thead"><div><div class="eyebrow">Create</div><h2>${d.id?'Edit your melody':'Add a melody'}</h2></div><span class="spacer"></span><button class="btn small" id="mlBack">← Back</button></div>
    ${hasX(d.n)&&!R?`<div class="row mview" role="group" aria-label="Timing"><button class="btn small ${d.tidy?'':'csel'}" aria-pressed="${!d.tidy}" data-tidy="">Exactly as played</button><button class="btn small ${d.tidy?'csel':''}" aria-pressed="${!!d.tidy}" data-tidy="1">Tidied to the beat</button></div>${d.tidy?'':this.roll()}`:''}<div class="mstrip ${hasX(d.n)&&!d.tidy?'slim':''}" id="mlStrip">${html||'<span class="muted small">Your notes will appear here.</span>'}</div>
    <div class="say" id="mlMsg" aria-live="polite">${hint}</div>
    ${R?'<div class="row cact"><button class="btn primary" id="mlStop">■ Stop recording</button></div>':`<div class="small muted">${sl&&!this.ins?'Length of this note, in beats':'Length of each note'}</div>${sl?'':`<button class="btn mplay ${this.len==='play'?'csel':''}" aria-pressed="${this.len==='play'}" data-len="play">🎹 As I play it</button>`}<div class="row mlen">${LENS.map(v=>`<button class="btn small ${use===v?'csel':''}" aria-pressed="${use===v}" data-len="${v}">${lenL(v)}</button>`).join('')}</div>
    <div class="row cact">${sl?`<button class="btn" id="mlDel">Delete note</button><button class="btn ${this.ins?'csel':''}" id="mlIns">Add after</button><button class="btn" id="mlDone">Done</button>`:`<button class="btn" id="mlRest">Add a rest</button><button class="btn" id="mlDel" ${d.n.length?'':'disabled'}>⌫ Last note</button>`}<button class="btn" id="mlUndo" ${this.hist.length?'':'disabled'}>↶ Undo</button><button class="btn primary" id="mlPlay" ${d.n.length?'':'disabled'}>▶ Play</button></div>
    <h3 style="margin-top:18px">Or put it in another way</h3><div class="row cact"><button class="btn" id="mlRec">● Record in time</button><button class="btn ${this.ear?'csel':''}" id="mlEar">${this.ear?'■ Stop listening':G()?'🎸 Listen to my guitar':'🎤 Hum it'}</button></div>
-   <p class="small muted">Recording gives you one bar of clicks, then keeps exactly what you play against it.${d.n.length?' It replaces the notes above.':''} ${G()?'Tap the frets for this one, since the mic would hear the clicks. Listening':'Humming'} ${G()?'can\'t tell when a string stops, so add rests yourself.':'doesn\'t keep the rhythm, so set it afterward.'}</p>`}</div>
+   <p class="small muted">Recording gives you one bar of clicks, then keeps exactly what you play against it.${d.n.length?' It replaces the notes above.':''} ${G()?'Tap the frets for this one, since the mic would hear the clicks. Listening':'Humming'} ${G()?'can\'t tell when a string stops, so add rests yourself.':'keeps your rhythm too, a little less precisely than the keys.'}</p>`}</div>
    <div class="card"><h3>About this melody</h3><div class="mform">
     <label>Name<input type="text" id="mlName" maxlength="40" placeholder="My melody" value="${esc(d.name)}" autocomplete="off"></label>
     <label>Home key<select id="mlKey">${[0,1].map(m=>KEYN.map((k,i)=>`<option value="${i},${m}" ${i===d.key&&m===(d.min?1:0)?'selected':''}>${k}${m?' minor':' major'}</option>`).join('')).join('')}</select></label>
@@ -2162,13 +2164,13 @@ function judge(d,det){const R={home:null,parts:[]};if(d.home!=null&&det){const b
   if(p.mel.length){const H=h.mel.map(z=>z.m);if(H.length<Math.max(1,p.mel.length*0.4))o.mel={s:'unsure'};else{const ok=melMatch(p.mel.map(n=>n.m),H),n=ok.filter(Boolean).length;o.mel={s:n>=p.mel.length*0.74?'ok':'listen',ok,heard:H}}}
   R.parts.push(o)});return R}
 /* ================= CREATE: TRANSCRIBE ================= */
-const MAXPARTS=16,MAXN=16,SITE='https://gitfrii.github.io/Ear-lab/';
+const MAXPARTS=16,MAXN=64,SITE='https://gitfrii.github.io/Ear-lab/';
 /* the video id from any kind of YouTube link */
 function ytId(s){s=String(s).trim();if(/^[\w-]{11}$/.test(s))return s;let u;try{u=new URL(/^https?:/i.test(s)?s:'https://'+s)}catch(e){return null}
  const h=u.hostname.replace(/^(www|m|music)\./,''),p=u.pathname.split('/').filter(Boolean);let id=null;if(h==='youtu.be')id=p[0];else if(h==='youtube.com'||h==='youtube-nocookie.com')id=u.searchParams.get('v')||(['shorts','embed','live','v'].includes(p[0])?p[1]:null);
  return id&&/^[\w-]{11}$/.test(id)?id:null}
 const mmss=t=>{const d=Math.max(0,Math.round(t*10)),s=Math.floor(d/10);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')+'.'+d%10};
-const okPart=p=>!!p&&typeof p==='object'&&p.a>=0&&p.b>p.a&&p.b<1e5&&(p.bass==null||p.bass>=0&&p.bass<=11)&&Array.isArray(p.mel)&&p.mel.length<=MAXN&&p.mel.every(n=>n&&n.m>=21&&n.m<=108&&(n.t==null||n.t>=0&&n.t<1)&&(n.l==null||n.l>0&&n.l<=1)&&(n.h==null||n.h>0&&n.h<=4)&&(n.v==null||n.v>=1&&n.v<=127))&&(p.ch==null||okChord(p.ch));
+const okPart=p=>!!p&&typeof p==='object'&&p.a>=0&&p.b>p.a&&p.b<1e5&&(p.bass==null||p.bass>=0&&p.bass<=11)&&[p.mel,p.ex||[]].every((M,i)=>Array.isArray(M)&&M.length<=MAXN&&M.every(n=>n&&n.m>=0&&n.m<=127&&(n.t==null?!i:Math.abs(n.t)<2000)&&(n.l==null||n.l>0&&n.l<2000)&&(n.h==null?!i:n.h>0&&n.h<2000)&&(n.v==null||n.v>=1&&n.v<=127)))&&(p.ch==null||okChord(p.ch));
 const okTr=d=>!!d&&typeof d==='object'&&/^t\w+$/.test(d.id)&&(d.file==null||typeof d.file==='string')&&(d.vid===''||/^[\w-]{11}$/.test(d.vid))&&typeof d.name==='string'&&(d.home==null||d.home>=0&&d.home<=11)&&[0.5,0.75,1].includes(d.sp)&&[3,4].includes(d.b)&&Array.isArray(d.parts)&&d.parts.length<=MAXPARTS&&d.parts.every(okPart);
 function TR(){const c=CR(),t=c.tr=c.tr&&typeof c.tr==='object'?c.tr:{};t.list=(Array.isArray(t.list)?t.list:[]).filter(okTr);if(!t.list.some(d=>d.id===t.cur))t.cur=null;return t}
 const newPart=(a,b)=>({a,b,bass:null,mel:[],ch:null});
@@ -2225,17 +2227,33 @@ function trSuggest(p,home,min){const out=[],M=[...new Set(p.mel.map(n=>pc(n.m)))
  Object.entries(TRIDS).forEach(([id,k])=>{const c=lib(id);for(let r=0;r<12;r++){const T=c.f.map(t=>pc(r+TONE[t])),inv=r!==p.bass;if(!T.includes(p.bass)||inv&&!['maj','min','7'].includes(id))continue;const n=M.filter(m=>T.includes(m)).length,dom=min&&home!=null&&r===pc(home+7)&&['maj','7'].includes(id);
   let v=(W?p.mel.reduce((a,x,i)=>a+(T.includes(pc(x.m))?wt[i]:0),0)/W*3.5:0)-k;if(sc)v+=T.every(t=>sc.includes(t))||dom?2.2:0;out.push({x:r+':'+id,n,of:M.length,v,inv})}});
  const S=out.sort((a,b)=>b.v-a.v);/* four built on the bass note, then the best two that only have it at the bottom */return S.filter(z=>!z.inv).slice(0,4).concat(S.filter(z=>z.inv).slice(0,2))}
-/* where each note falls in its part, 0 to 1: as played along with the song, or spread evenly */
-const trTimes=p=>p.mel.length&&p.mel.every(n=>n.t!=null)?p.mel.map(n=>n.t):p.mel.map((n,i)=>i/p.mel.length);
+
+/* where each note falls in its part, 0 to 1: as it was played, or spread evenly */
+const timed=p=>p.mel.length>0&&p.mel.every(n=>n.t!=null);
+const trTimes=p=>timed(p)?p.mel.map(n=>n.t):p.mel.map((n,i)=>i/p.mel.length);
+/* playing can start before the part does, and go on past its end */
+const partX=p=>timed(p)?p.mel.concat(p.ex||[]):[];
+const partLead=p=>Math.max(0,...partX(p).map(n=>-n.t));
+const partEnd=p=>Math.max(1,...partX(p).map(n=>n.t+(n.h||0)));
+const partSpan=p=>partX(p).some(n=>n.t>=1)?partEnd(p):1;
+/* a part as one bar: written notes in quarter-beat places, each carrying exactly what was played */
+function partBar(p,b,first){const T=trTimes(p),ex=timed(p),lead=first?partLead(p):0,tot=partSpan(p)+lead,ms0=(p.b-p.a)*1000,ms=ms0*tot,q1=ms/b,slots=b*4;if(!p.mel.length)return[[null,b,[Math.round(ms)]]];
+ const N=p.mel.map((x,i)=>({x,on:(T[i]+lead)*ms0,len:ex?Math.max(30,(x.h||0.25)*ms0):((T[i+1]==null?1:T[i+1])-T[i])*ms0*0.98})).sort((a,c)=>a.on-c.on),G=[];
+ if(N.length>slots)N.forEach((n,i)=>{const g=Math.floor(i*slots/N.length);(G[g]=G[g]||[]).push(n)});else N.forEach(n=>G.push([n]));
+ const Q=G.map(g=>{const q=g[0].on/q1;return Math.max(0,ex?qPos(q):Math.round(q*2)/2)});for(let i=1;i<Q.length;i++)Q[i]=Math.max(Q[i],Q[i-1]+0.25);for(let i=Q.length-1,m=b-0.25;i>=0;i--,m-=0.25){Q[i]=Math.min(Q[i],m);m=Q[i]}
+ const out=[],put=(k,d,b1)=>out.push({k:b1,x:[k,d,[Math.round(d*q1),[]]]});if(Q[0]>0)put(null,Q[0],0);
+ const ev=(n,at,more)=>{const e=[n.x.m,Math.round(n.on-at*q1),Math.round(n.len),n.x.v||95];if(more)e.push(e[2],1);return e};
+ G.forEach((g,i)=>{const k=Q[i],to=(Q[i+1]==null?b:Q[i+1])-k,x=g[0].x,d=ex&&x.l?Math.max(0.25,Math.min(to,qLen(x.l*b/tot))):to;put(x.m,d,k);out[out.length-1].x[2][1]=g.map((n,j)=>ev(n,k,j>0));if(to-d>0.01)put(null,to-d,k+d)});
+ if(ex)(p.ex||[]).forEach(x=>{const on=(x.t+lead)*ms0,o=out.filter(o=>o.k*q1<=on+60).pop()||out[0];if(o.x[2][1].length<24)o.x[2][1].push(ev({x,on,len:Math.max(30,x.h*ms0)},o.k))});
+ return out.map(o=>o.x)}
 
 const TSTEP=['Parts','Home','Bass','Melody','Chords','Check'];
 class TransPage{
- constructor(el,arg){this.el=el;this.step=0;this.sel=0;this.msg='';this.mode=null;this.loop=true;this.write=true;this.sustain=true;this.un=Bus.on('noteoff',e=>{if(this.mode==='rec')for(let i=this.hits.length-1;i>=0;i--)if(this.hits[i].m===e.note){if(this.hits[i].e==null)this.hits[i].e=this.at(e.time,this.hits[i].src);break}});if(arg)TR().cur=arg;this.open()}
+ constructor(el,arg){this.el=el;this.step=0;this.sel=0;this.msg='';this.mode=null;this.loop=true;this.write=true;this.sustain=true;this.byOne=false;this.take=null;this.fix=null;this.old=[];this.pass=0;this.anc=[];const u1=Bus.on('noteoff',e=>this.offNote(e)),u2=Bus.on('pedal',(d,t)=>this.foot(d,t));this.un=()=>{u1();u2();clearTimeout(this.rt)};if(arg)TR().cur=arg;this.open()}
  get d(){const t=TR();return t.list.find(d=>d.id===t.cur)||null} get p(){return this.d&&this.d.parts[this.sel]||null}
  dark(){return this.mode!=='mine'} onSung(){} replay(){this.toggle()} spaceKey(){this.toggle()}
- at(time,src){return this.P.time()-(performance.now()-time)/1000*this.d.sp-(src==='midi'?S.calib/1000*this.d.sp:0)}
- destroy(){this.gone=true;this.un();this.halt();clearInterval(this.iv);clearTimeout(this.tm);if(this.P)this.P.destroy();this.P=null;this.pcm=null;Mic.rest()}
- pause(){this.halt();this.body()}
+destroy(){this.fin();this.gone=true;this.un();this.halt();clearInterval(this.iv);clearTimeout(this.tm);if(this.P)this.P.destroy();this.P=null;this.pcm=null;Mic.rest()}
+ pause(){this.fin();this.halt();this.body()}
  name(p,min){const h=this.d.home;return h==null?KEYN[pc(p)]:midName(60+pc(p),h)}
  deg(p){const g=DGS[pc(p-this.d.home)];return(g[1]==='b'?'♭':g[1]==='#'?'♯':'')+g[0]}
  cn(p){const q=ch(p.ch),h=this.d.home;return(h==null?cName(q.o,q.c):crName(pc(q.o-h)+':'+q.id,h))+(p.bass!=null&&p.bass!==q.o?'/'+this.name(p.bass):'')}
@@ -2243,7 +2261,7 @@ class TransPage{
  wire(){this.el.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go))}
 
  /* ---- the list of songs ---- */
- open(){clearInterval(this.iv);if(this.P){this.P.destroy();this.P=null}const d=this.d;setKey(null);if(!d)return this.list();
+ open(){this.take=null;this.old=[];clearInterval(this.iv);if(this.P){this.P.destroy();this.P=null}const d=this.d;setKey(null);if(!d)return this.list();
   this.mode=null;this.sel=0;this.err='';this.ready=false;this.step=!d.parts.length?0:d.home==null?1:d.parts.some(p=>p.bass==null)?2:d.parts.some(p=>!p.mel.length)?3:4;
   this.el.innerHTML=`<div class="card trans opened">${this.tabs()}<div class="row trt"><b id="trName"></b><span class="spacer"></span><button class="btn small" id="trAll">← All songs</button></div><div id="trV"></div><div id="trB"></div></div>`;this.wire();$('trAll').onclick=()=>{TR().cur=null;save();this.halt();this.pcm=null;this.open();$('main').scrollTop=0};$('trName').textContent=d.name;
   const cb={ready:()=>{this.ready=true;const t=this.P.title().replace(/[<>]/g,'').trim().slice(0,60);if(t&&d.auto){d.name=t;delete d.auto;save();$('trName').textContent=t}this.body()},error:c=>{this.err=c;this.halt();this.body()},blocked:()=>this.blocked(),state:s=>this.onState(s),touched:()=>{if(this.mode&&this.mode!=='mark')this.halt()}};
@@ -2287,22 +2305,24 @@ class TransPage{
  halt(){this.mode=null;this.on=null;clearTimeout(this.tm);clearTimeout(this.bt);if(this.P)this.P.pause();audio.stopAll()}
  toggle(){if(!this.d||!this.P)return;if(this.mode&&this.mode!=='mark'){this.halt();this.body()}else if(!this.mode&&this.p)this.song('song')}
  /* play one part of the song, then do what comes next */
- seg(a,b,next){this.on={a,b,next,t:performance.now(),in:false};this.P.rate(this.d.sp);this.P.seek(a);this.P.play();clearTimeout(this.bt);this.bt=setTimeout(()=>{if(this.on&&!['playing','buffering'].includes(this.P.state()))this.blocked()},3000)}
+ seg(a,b,next){this.pass++;this.anc=[];this.on={a,b,next,t:performance.now(),in:false};this.P.rate(this.d.sp);this.P.seek(a);this.P.play();clearTimeout(this.bt);this.bt=setTimeout(()=>{if(this.on&&!['playing','buffering'].includes(this.P.state()))this.blocked()},3000)}
  blocked(){if(!this.mode)return;this.halt();this.msg='Press play on the song itself once. After that, these buttons can control it.';this.body()}
- song(mode){const p=this.p;if(!p||!this.ready)return;this.halt();audio.resume();Mic.rest();this.ear=false;this.msg='';this.mode=mode;
+ song(mode){const p=this.p;if(!p||!this.ready)return;this.fin();if(!this.byOne)this.ns=null;this.halt();audio.resume();Mic.rest();this.ear=false;this.msg='';this.mode=mode;
   const go=()=>{if(mode==='turn')this.mode='turn';this.seg(p.a,p.b,()=>{if(mode==='turn'){this.P.pause();this.mine(p,()=>this.loop?go():this.end())}else if(this.loop)go();else this.end()})};go();this.body()}
  end(){this.halt();this.body()}
  tick(){const o=this.on;if(this.mode==='mark'){const e=$('trNow');if(e)e.textContent=mmss(this.P.time());if(this.P.state()==='ended')this.doneMark();return}if(!o||!this.P||this.P.state()!=='playing')return;const t=this.P.time();
   /* right after a jump the player can still report the old place */
   if(!o.in){if(t>=o.a-0.6&&t<o.b-0.02&&performance.now()-o.t>60)o.in=true;else if(performance.now()-o.t>4000){this.end()}return}
+  if(t<o.b&&this.anc.length<400)this.anc.push(t-performance.now()/1000*this.d.sp);
   if(t>=o.b-0.02||t<o.a-1.2){if(t>o.b+1.5||t<o.a-1.2){/* moved by hand in the video: let go of it */this.mode=null;this.on=null;this.body();return}const n=o.next;this.on=null;n()}}
  onState(s){if(s==='ended'&&this.on&&this.on.in){const n=this.on.next;this.on=null;n()}else if(s==='paused'&&this.on&&this.on.in&&this.mode!=='mark'){this.mode=null;this.on=null;this.body()}
   if(s==='playing'&&this.msg.startsWith('Press play')){this.msg='';this.body()}}
- /* what has been written down so far, as long as the part lasts at this speed */
- mine(p,next){audio.stopAll();const L=(p.b-p.a)/this.d.sp,bus=audio.bus(),t=audio.now()+0.1,B=p.bass!=null?p.bass:p.ch?ch(p.ch).o:null,was=this.mode;this.mode=was==='turn'?'turn':'mine';if(B!=null)audio.bass(36+B+(B<4?12:0),t,L*0.96,bus,0.7);
-  if(p.ch)crVoice({b:4,bars:[[]],low:true},[p.ch],0)[0].slice(1).forEach(v=>audio.piano(v.m,t,L*0.96,0.45,bus));const T=trTimes(p);p.mel.forEach((n,i)=>audio.piano(n.m,t+T[i]*L,n.h&&n.t!=null?Math.max(0.05,n.h*L):((T[i+1]==null?1:T[i+1])-T[i])*L*0.98,n.v?Math.min(1,softly(n.v)*1.1):0.9,bus));
-  this.tm=setTimeout(()=>next?next():this.end(),L*1000+250)}
- playMine(all){this.halt();audio.resume();const P=all?this.d.parts:[this.p];let i=0;const go=()=>{if(i>=P.length){if(all||!this.loop)return this.end();i=0}if(all){this.sel=i;this.body()}this.mode='mine';this.mine(P[i++],go)};this.mode='mine';go();this.body()}
+ /* what has been written down so far, at the speed the song is set to */
+ lay(p,t,bus){const L=(p.b-p.a)/this.d.sp,B=p.bass!=null?p.bass:p.ch?ch(p.ch).o:null,S1=partSpan(p),T=trTimes(p),ok=timed(p);if(B!=null)audio.bass(36+B+(B<4?12:0),t,L*S1*0.96,bus,0.7);if(p.ch)crVoice({b:4,bars:[[]],low:true},[p.ch],0)[0].slice(1).forEach(v=>audio.piano(v.m,t,L*S1*0.96,0.45,bus));
+  p.mel.forEach((n,i)=>audio.piano(n.m,t+T[i]*L,ok?Math.max(0.03,(n.h||0.25)*L):((T[i+1]==null?1:T[i+1])-T[i])*L*0.98,n.v?Math.min(1,softly(n.v)*1.1):0.9,bus));if(ok)(p.ex||[]).forEach(n=>audio.piano(n.m,t+n.t*L,Math.max(0.03,n.h*L),softly(n.v||90),bus))}
+ mine(p,next){audio.stopAll();const L=(p.b-p.a)/this.d.sp,ld=partLead(p);this.mode=this.mode==='turn'?'turn':'mine';this.lay(p,audio.now()+0.1+ld*L,audio.bus());this.tm=setTimeout(()=>next?next():this.end(),(ld+partEnd(p))*L*1000+250)}
+ playMine(all){this.fin();if(!this.byOne)this.ns=null;this.halt();audio.resume();this.mode='mine';const p=this.p;if(!all){const go=()=>this.mine(p,()=>this.loop?go():this.end());go();return this.body()}
+  /* all parts, one after another without a seam */const P=this.d.parts,sp=this.d.sp,bus=audio.bus();let t=audio.now()+0.1+partLead(P[0])*(P[0].b-P[0].a)/sp,end=t;P.forEach((q,i)=>{const L=(q.b-q.a)/sp;this.lay(q,t,bus);audio.later(()=>{this.sel=i;this.body()},t);end=Math.max(end,t+partEnd(q)*L);t+=partSpan(q)*L});this.tm=setTimeout(()=>this.end(),(end-audio.now())*1000+250);this.body()}
  has(p){return!!p&&(p.bass!=null||p.mel.length>0||!!p.ch)}
 
  /* ---- marking where the chords change ---- */
@@ -2310,29 +2330,62 @@ class TransPage{
  mark(){if(this.mode!=='mark')return;const t=+this.P.time().toFixed(2),P=this.d.parts;if(this.from==null){this.from=t;if(P.length&&Math.abs(P[P.length-1].b-t)<0.35)this.from=P[P.length-1].b}else{if(t-this.from<0.4)return;P.push(newPart(this.from,t));this.from=t;this.sel=P.length-1;save();if(P.length>=MAXPARTS)return this.doneMark('That\'s the most it can hold: '+MAXPARTS+' parts.')}this.body()}
  doneMark(m){if(this.mode!=='mark')return;const t=this.P.time(),P=this.d.parts;if(this.from!=null&&P.length<MAXPARTS&&t-this.from>=0.4)P.push(newPart(this.from,+t.toFixed(2)));P.sort((a,b)=>a.a-b.a);save();this.halt();this.sel=0;this.msg=m||(P.length?'Loop each part to check where it starts and ends.':'');this.body()}
  nudge(k,v){const P=this.d.parts,i=this.sel,p=P[i],o=p[k],n=+(o+v).toFixed(2),j=k==='a'?i-1:i+1,q=P[j],tied=q&&Math.abs((k==='a'?q.b:q.a)-o)<0.011;if(n<0||(k==='a'?p.b-n:n-p.a)<0.3||tied&&(k==='a'?n-q.a:q.b-n)<0.3)return;p[k]=n;if(tied)q[k==='a'?'b':'a']=n;save();this.song('song')}
- split(){const P=this.d.parts,p=this.p;if(P.length>=MAXPARTS||p.b-p.a<0.8)return;const m=+((p.a+p.b)/2).toFixed(2),T=trTimes(p),q=newPart(m,p.b);q.bass=p.bass;q.ch=p.ch;q.mel=p.mel.filter((n,i)=>T[i]>=0.5);p.mel=p.mel.filter((n,i)=>T[i]<0.5);p.mel.concat(q.mel).forEach(n=>{if(n.t!=null)n.t=(n.t*2)%1;if(n.l)n.l=Math.min(1,n.l*2);if(n.h)n.h=Math.min(4,n.h*2)});p.b=m;P.splice(this.sel+1,0,q);this.halt();save();this.body()}
+ split(){this.fin();const P=this.d.parts,p=this.p;if(P.length>=MAXPARTS||p.b-p.a<0.8)return;const m=+((p.a+p.b)/2).toFixed(2),T=trTimes(p),q=newPart(m,p.b);q.bass=p.bass;q.ch=p.ch;q.mel=p.mel.filter((n,i)=>T[i]>=0.5);p.mel=p.mel.filter((n,i)=>T[i]<0.5);if(p.ex){q.ex=p.ex.filter(n=>n.t>=0.5);p.ex=p.ex.filter(n=>n.t<0.5)}[p,q].forEach((z,j)=>z.mel.concat(z.ex||[]).forEach(n=>{if(n.t!=null)n.t=n.t*2-j;if(n.l)n.l*=2;if(n.h)n.h*=2}));this.fin();this.old=[];p.b=m;P.splice(this.sel+1,0,q);this.halt();save();this.body()}
 
- /* ---- playing the melody along with the song keeps its rhythm ---- */
- record(){const p=this.p;this.halt();audio.resume();Mic.rest();this.mode='rec';this.hits=[];this.msg='';const lead=Math.min(p.a,2*this.d.sp);this.seg(p.a-lead,p.b,()=>{const H=this.hits;this.halt();const by=[];H.sort((x,y)=>x.t-y.t).forEach(h=>{const z=by[by.length-1];if(z&&h.t-z.t<0.06){if(h.m>z.m){z.m=h.m;z.e=h.e;z.v=h.v}}else by.push({m:h.m,t:h.t,e:h.e,v:h.v})});
-   const L=p.b-p.a,bt=this.d.b,taps=justTaps(by.map(h=>({on:h.t*1000/this.d.sp,off:h.e==null?null:h.e*1000/this.d.sp}))),X=by.map(h=>({...h,f:(h.t-p.a)/L})).filter(n=>n.f>-0.08&&n.f<0.99),N=X.map((n,i)=>{const f=Math.max(0,n.f),to=((X[i+1]?X[i+1].f:1)-f)*bt,held=((n.e==null?p.b:n.e)-n.t)/L*bt,k=X[i+1]?heldPart(to,Math.min(to,held),taps):taps?Math.min(to,1):to-held<0.4?to:Math.max(0.25,qLen(held)),o={m:n.m,t:+f.toFixed(4),h:+Math.max(0.005,Math.min(4,((n.e==null?p.b:n.e)-n.t)/L)).toFixed(4),v:Math.max(1,Math.min(127,Math.round(n.v||90)))};if(to-k>0.2)o.l=+(k/bt).toFixed(3);return o});if(N.length>MAXN)this.msg=`I kept the first ${MAXN} notes. For more, split this part in two.`;else this.msg=N.length?'Got it. Tap Mine to hear it.':'No notes heard. Play while the song plays this part.';if(N.length){p.mel=N.slice(0,MAXN);save()}this.body()});this.body()}
+ /* ---- whatever is played in the Melody step is kept the way it was played, and that is what Mine plays ----
+    Times are kept as fractions of the part, measured in the song's own time, so a take slows down and speeds up with the song. */
+ cap(e){const p=this.p,on=e.time-(e.src==='midi'?S.calib:0),live=!!this.on&&(this.mode==='song'||this.mode==='rec');if(this.mode==='mine')this.halt();let T=this.take,near=[];
+  if(T&&T.p!==p)T=null;if(T&&live&&T.pass!==this.pass){/* the song came round again: a new take, with a first note that was struck just early */near=T.pass!=null?T.raw.filter(r=>r.on>this.on.t-250):[];T=null}
+  if(T&&T.raw.length){const last=Math.max(...T.raw.map(r=>r.off!=null?r.off:r.mic?r.on:on));if(on-last>Math.max(4,Math.min(8,(p.b-p.a)/T.sp))*1000)T=null}
+  if(T&&T.raw.length>=160){this.msg='That\'s as long as one take can be. Pause for a few seconds to start a new one.';return this.later()}
+  if(!T){this.back1(p);T=this.take={p,raw:near.slice(),ped:[{t:-1e9,d:Input.pedal}],sp:this.d.sp,pass:live?this.pass:null,anc:live?this.anc:null}}
+  const dup=T.raw.find(r=>r.m===e.note&&r.off==null);if(dup)dup.off=on;T.raw.push({m:e.note,on,cal:e.src==='midi'?S.calib:0,off:null,v:e.vel,mic:e.src==='mic'});this.msg='';this.put()}
+ offNote(e){const x=this.fix&&this.fix.ev.find(r=>r.m===e.note&&r.off==null);if(x)x.off=e.time;const T=this.take;if(!T)return;const h=T.raw.filter(r=>r.m===e.note&&r.off==null).pop();if(h){h.off=Math.max(h.on+1,e.time-(h.cal||0));this.put()}}
+ foot(d,t){const T=this.take;if(T){T.ped.push({t:(t||performance.now())-S.calib,d});this.put()}}
+ /* where the song was at a moment, from many looks at the player, because one look can be a little off */
+ put(){const T=this.take,p=T.p,now=performance.now(),L=p.b-p.a,raw=T.raw;raw.forEach((r,i)=>{if(r.mic){const x=raw[i+1];r.off=x?x.on:r.on+800}});const R=ringOut(raw,T.ped,now),M=melodyLine(R,now);if(!M.length)return;
+  const A=T.anc&&T.anc.length?T.anc.slice().sort((a,b)=>a-b):null,z=A?A[A.length>>1]:p.a-R[0].on/1000*T.sp,f=t=>(t/1000*T.sp+z-p.a)/L,n=r=>({m:r.m,t:+f(r.on).toFixed(6),h:+Math.max(1e-4,(r.end-r.on)/1000*T.sp/L).toFixed(6),v:Math.max(1,Math.min(127,Math.round(r.v||90)))}),bt=this.d.b,taps=justTaps(M);
+  p.mel=M.slice(0,MAXN).map((r,i)=>{const o=n(r),nx=M[i+1],to=((nx?f(nx.on):Math.max(1,o.t+o.h))-o.t)*bt,held=((r.off!=null?r.off:now)-r.on)/1000*T.sp/L*bt,k=nx?heldPart(to,Math.min(to,held),taps):taps?Math.min(to,1):to-held<0.4?to:Math.max(0.25,qLen(held));if(to-k>0.2)o.l=+(k/bt).toFixed(4);return o});
+  const ex=R.filter(r=>!r.main).slice(0,MAXN).map(n);if(ex.length)p.ex=ex;else delete p.ex;if(M.length>MAXN)this.msg=`I kept the first ${MAXN} notes. For more, split this part in two.`;this.later()}
+ /* the screen can wait a moment; the next key can't */
+ later(){clearTimeout(this.rt);this.rt=setTimeout(()=>{this.rt=null;if(this.gone)return;if(this.take)this.put(),clearTimeout(this.rt),this.rt=null;save();if(this.step===3)this.body()},90)}
+ /* the take is finished; the next key starts another */
+ fin(){if(this.take&&this.d&&this.d.parts.includes(this.take.p)){this.put();clearTimeout(this.rt);this.rt=null;save()}this.take=null;this.fix=null}
+ back1(p){if(!p.mel.length)return;this.old.push({p,s:JSON.stringify([p.mel,p.ex])});if(this.old.length>40)this.old.shift()}
+ hasOld(p){return this.old.some(o=>o.p===p)}
+ undo(){const p=this.p,i=this.old.map(o=>o.p===p).lastIndexOf(true);this.take=null;this.fix=null;if(i<0)return;const[m,x]=JSON.parse(this.old.splice(i,1)[0].s);p.mel=m;if(x)p.ex=x;else delete p.ex;this.ns=null;this.msg='';save();this.body()}
+ /* one note at a time, for working it out */
+ one(e){const p=this.p,M=p.mel;this.take=null;if(this.ns!=null&&M[this.ns]){const now=e.time;let F=this.fix;
+   /* three quick notes in a row on one chosen note: that is playing, not fixing */
+   if(!F||F.i!==this.ns||now-F.ev[F.ev.length-1].on>1500)F=this.fix={i:this.ns,ev:[]};if(!F.ev.length)this.back1(p);F.ev.push({m:e.note,on:now,off:null,vel:e.vel,src:e.src});
+   if(F.ev.length>=3&&!this.byOne){this.undo();F.ev.forEach(r=>{this.cap({note:r.m,time:r.on,vel:r.vel,src:r.src});if(r.off!=null)this.offNote({note:r.m,time:r.off})});this.msg='You kept playing, so this is a new take. Undo brings the last one back.';return}M[this.ns].m=e.note}
+  else if(M.length>=MAXN)this.msg=`This part is full at ${MAXN} notes. Split it in two under Parts to add more.`;
+  else{const z=M[M.length-1],n={m:e.note};if(z&&M.every(x=>x.t!=null)){n.t=+(z.t+Math.max(0.02,z.h||0.25)).toFixed(6);n.h=0.25;n.v=90}M.push(n);this.msg=''}save();this.body()}
+ clear(){const p=this.p;this.back1(p);this.take=null;p.mel=[];delete p.ex;this.ns=null;this.msg='';save();this.body()}
+ /* a picture of the take: left to right is time, up is higher, and the lines are where the part starts and ends */
+ pic(p){if(!p.mel.length||p.mel.some(n=>n.t==null))return'';const X=p.mel.concat(p.ex||[]),z=-partLead(p),E=partEnd(p),W=E-z,lo=Math.min(...X.map(n=>n.m)),hi=Math.max(...X.map(n=>n.m)),x=t=>((t-z)/W*100).toFixed(2)+'%';
+  return`<div class="tpic" id="trPic">${[0,1].map(t=>`<i style="left:${x(t)}"></i>`).join('')}${X.map((n,i)=>`<button class="mb ${i<p.mel.length?'mn':''} ${i===this.ns?'csel':''}" tabindex="-1" aria-hidden="true" ${i<p.mel.length?`data-m="${i}"`:'disabled'} style="left:${x(n.t)};width:max(4px,calc(${(n.h/W*100).toFixed(2)}% - 1px));top:${((hi-n.m)/(hi-lo||1)*38+5).toFixed(1)}px;height:8px;opacity:${(0.45+(n.v||90)/127*0.55).toFixed(2)}"></button>`).join('')}</div>`}
+
+ /* ---- playing it along once, with a run-up ---- */
+ record(){const p=this.p;this.fin();this.halt();audio.resume();Mic.rest();this.ear=false;this.ns=null;this.mode='rec';this.msg='';const lead=Math.min(p.a,2*this.d.sp);this.seg(p.a-lead,p.b,()=>{const got=this.take&&this.take.p===p;this.halt();this.msg=got?'Got it. Tap Mine to hear it.':'No notes heard. Play while the song plays this part.';this.body()});this.body()}
 
  /* ---- notes from the piano, the on-screen keys, the frets or a guitar ---- */
- onNote(e){const d=this.d;if(!d)return;if(this.mode==='rec'){this.hits.push({m:e.note,t:this.at(e.time,e.src),e:null,src:e.src,v:e.vel});return}if(!this.write||this.mode==='mark'||(this.mode==='mine'||this.mode==='turn')&&e.src!=='mic')return;
+ onNote(e){const d=this.d;if(!d)return;if(this.mode==='rec')return this.cap(e);if(!this.write||this.mode==='mark')return;if(this.mode==='turn'&&this.step===3&&e.src!=='mic'){if(!this.msg){this.msg='Press Stop first, then play. While these two take turns, your playing isn\'t kept.';this.body()}return}if((this.mode==='mine'&&(this.step!==3||this.byOne)||this.mode==='turn')&&e.src!=='mic')return;
   const p=this.p,k=pc(e.note);if(this.step===1){d.home=k;this.msg='';save();this.body()}else if(!p)return;else if(this.step===2){if(p.bass!==k){p.bass=k;if(p.ch&&!ch(p.ch).c.f.some(t=>pc(ch(p.ch).o+TONE[t])===k))p.ch=null}save();this.body()}
-  else if(this.step===3){if(this.ns!=null&&p.mel[this.ns])p.mel[this.ns].m=e.note;else if(p.mel.length>=MAXN)this.msg=`This part is full at ${MAXN} notes. Split it in two under Parts to add more.`;else{p.mel.push({m:e.note});this.msg=''}save();this.body()}
+  else if(this.step===3){if(this.byOne||this.ns!=null&&p.mel[this.ns])this.one(e);else this.cap(e)}
   else if(this.step===4&&e.src!=='mic'){clearTimeout(this.ct);this.ct=setTimeout(()=>{const h=new Set(Input.held);if(h.size<3||App.trainer!==this||this.step!==4)return;const q=heardType(h,[]);if(q){this.msg='';this.setCh(q.p+':'+q.c.id,true)}else{this.msg='I don\'t recognize that chord. Play it with its root at the bottom.';this.body()}},300)}}
  setCh(x,quiet){const p=this.p;p.ch=x;const q=ch(x);if(p.bass==null||!q.c.f.some(t=>pc(q.o+TONE[t])===p.bass))p.bass=q.o;save();this.msg='';if(!quiet){const w=this.mode;if(w)this.halt();audio.resume();audio.stopAll();const b=audio.bus(),t=audio.now()+0.03;audio.bass(36+p.bass+(p.bass<4?12:0),t,1.6,b,0.7);crVoice({b:4,bars:[[]],low:true},[x],0)[0].slice(1).forEach(v=>audio.piano(v.m,t,1.6,0.6,b))}this.body()}
  async listen(){if(this.ear){this.ear=false;Mic.rest();return this.body()}this.halt();Mic.denied=false;this.msg='Getting ready to listen…';this.body();const ok=await Mic.listen('pluck');if(App.trainer!==this||ok==null)return;this.ear=!!ok;this.msg=ok?'':'I can\'t use the mic. Allow it for this page, or tap the frets.';this.body()}
 
  /* ---- on to Reharmonize: one part becomes one bar ---- */
  todo(){const d=this.d,P=d.parts,miss=P.findIndex(p=>!p.ch);return d.home==null?'Find home first.':P.length<2?'Mark at least two parts.':miss>=0?`Part ${miss+1} still needs a chord.`:P.reduce((a,p)=>a+p.mel.length,0)<3?'Reharmonize builds on the melody, so write down at least three notes.':''}
- send(){const d=this.d,c=CR(),b=d.b,n=[];d.parts.forEach(p1=>{const p=p1,T=trTimes(p),at={};p.mel.forEach((x,i)=>{let q=x.t!=null?qPos(T[i]*b):Math.round(T[i]*b*2)/2;while(at[q]!=null&&q<b)q+=0.25;if(q<b)at[q]=x});const K=Object.keys(at).map(Number).sort((x,y)=>x-y);const ms=(p.b-p.a)*1000,q1=ms/b;if(!K.length)return n.push([null,b,[Math.round(ms)]]);if(K[0]>0)n.push([null,K[0],[Math.round(K[0]*q1)]]);K.forEach((k,i)=>{const to=(K[i+1]==null?b:K[i+1])-k,x=at[k],p=x.l&&x.t!=null?Math.max(0.25,Math.min(to,qLen(x.l*b))):to;const i0=p1.mel.indexOf(x),tm=T[i0];n.push([x.m,p,[Math.round(p*q1),[[x.m,Math.round(tm*ms-k*q1),Math.round(x.h&&x.t!=null?Math.max(50,x.h*ms):to*q1*0.98),x.v||95]]]]);if(to-p>0.01)n.push([null,to-p,[Math.round((to-p)*q1)]])})});
+ send(){this.fin();const d=this.d,c=CR(),b=d.b,n=[];d.parts.forEach((p,i)=>n.push(...partBar(p,b,!i)));
   const L=d.parts.map(p=>p.b-p.a).sort((x,y)=>x-y),len=L[L.length>>1],id=d.sent&&c.mine.some(m=>m.id===d.sent)?d.sent:'u'+Date.now(),u={id,name:d.name.replace(/[<>]/g,'').slice(0,40)||'My song',key:d.home,min:d.min?1:0,b,bpm:Math.max(40,Math.min(200,Math.round(b*60/len))),pk:0,n};
   if(!okMine(u)){this.msg='Something in these notes didn\'t fit. Check the parts and try again.';return this.body()}
   const i=c.mine.findIndex(m=>m.id===id);i<0?c.mine.push(u):c.mine[i]=u;const R=d.parts.map(p=>{const q=ch(p.ch);return pc(q.o-d.home)+':'+q.id}),old=c.s[id]||{};c.s[id]={key:d.home,h:R.slice(),o:R.slice(),r:R.slice(),v:Array.isArray(old.v)&&pc((old.key||0)-d.home)===0?old.v:[]};c.song=id;d.sent=id;this.halt();save();go('reharm')}
 
  /* ---- the screen under the video ---- */
- got(p){return this.step===2?(p.bass==null?'–':this.name(p.bass)):this.step===3?(p.mel.length?p.mel.map(n=>this.name(n.m)).join(' '):'–'):this.step===4?(p.ch?this.cn(p):'–'):(p.b-p.a).toFixed(1)+' s'}
+ got(p){return this.step===2?(p.bass==null?'–':this.name(p.bass)):this.step===3?(p.mel.length?p.mel.slice(0,6).map(n=>this.name(n.m)).join(' ')+(p.mel.length>6?' …':''):'–'):this.step===4?(p.ch?this.cn(p):'–'):(p.b-p.a).toFixed(1)+' s'}
  body(){const d=this.d;if(!d||!$('trB'))return;const P=d.parts,st=this.step,M=this.mode;if(this.sel>=P.length)this.sel=Math.max(0,P.length-1);const p=P[this.sel];if(this.ns!=null&&(!p||!p.mel[this.ns]||st!==3))this.ns=null;setKey(d.home,d.home==null?null:KEYN[d.home]+(d.min?' minor':''));
   if(this.err){const E=this.err;if(E==='gone'||E==='audio'){$('trB').innerHTML=`<div class="feedback show">${E==='gone'?`Choose <b>${esc(d.file)}</b> again to keep working on it. Your notes are still here, but this browser no longer has the sound.`:'This browser can\'t play that file. An MP3, M4A or WAV should work.'}</div><label class="btn trf primary">Choose the file<input type="file" id="trF" accept="audio/*,video/mp4,.mp3,.m4a,.wav,.aac,.ogg,.flac"></label>`;$('trF').onchange=async e=>{const f=e.target.files[0];if(f){Files.put(d.id,f);this.pcm=null;this.open()}};return}const go=`<a href="https://www.youtube.com/watch?v=${d.vid}" target="_blank" rel="noopener">Open it on YouTube</a>`;if(this.P&&E==='load')$('trV').innerHTML='';
    $('trB').innerHTML=`<div class="feedback show">${E==='file'?`YouTube videos can't play in the file on your computer. Open <a href="${SITE}" target="_blank" rel="noopener">the website version</a> in Chrome and paste the link there: <b>https://youtu.be/${d.vid}</b>`:E===101||E===150?`The owner of this video doesn't let it play outside YouTube. Try another upload of the same song, such as a live or lyric video. ${go}`:E===100?'This video is private or was removed. Try another one.':E===2?'That link doesn\'t lead to a video. Copy it again from YouTube.':E==='load'?'I can\'t reach YouTube. Check your internet connection.':`YouTube couldn't play this video here (error ${esc(E)}). ${go}`}</div>${E==='load'?'<button class="btn" id="trRe">Try again</button>':''}`;if($('trRe'))$('trRe').onclick=()=>this.open();return}
@@ -2347,19 +2400,21 @@ class TransPage{
   else if(st===5)h+=this.checkHtml();
   else if(st===1)h+=`<p class="muted">Play the song and hum the note that feels like rest. Then find that note ${where}.</p>${say}${d.home!=null?`<p>Home is <b>${KEYN[d.home]}</b>. Does it sound bright or dark?</p><div class="row"><button class="btn small ${d.min?'':'csel'}" data-min="0">Major</button><button class="btn small ${d.min?'csel':''}" data-min="1">Minor</button><button class="btn small" id="trHome">▶ Hear home</button></div><p class="muted small">Play the song again. If it could end on this chord, you've found home.</p>`:''}${wr}`;
   else if(st===2)h+=`<p class="muted">Loop part ${this.sel+1} and find its lowest note ${where}. Any octave counts.</p>${say}${p.bass!=null?`<p>Bass: ${nt(p.bass)}</p>`:''}${cmp}${wr}`;
-  else if(st===3)h+=`<p class="muted">Loop part ${this.sel+1} and find its melody ${where}, one note at a time.</p>${say}<div class="row tmel">${p.mel.map((n,i)=>`<button class="btn mn ${i===this.ns?'csel':''}" data-m="${i}"><b>${this.name(n.m)}</b>${d.home!=null?`<small>${this.deg(n.m)}</small>`:''}</button>`).join('')}${p.mel.length?`<button class="btn small" id="trBk">${this.ns!=null?'Delete note':'⌫ Last note'}</button>`:''}</div>${this.ns!=null?'<p class="small muted">Play the right note to change this one.</p>':''}${cmp}<div class="row"><button class="btn small ${M==='rec'?'csel':''}" id="trRec" ${dis}>${M==='rec'?'● Play along now…':'● Play it along with the song'}</button></div><p class="small muted">Notes you find one at a time are spaced evenly. Playing along keeps your long notes and rests, and replaces the notes in this part.</p>${wr}`;
+  else if(st===3){const by=this.byOne,ns=this.ns!=null,ok=timed(p),rec=M==='rec';h+=`<div class="row tway" role="group" aria-label="How to put the melody in"><button class="btn small ${by?'':'csel'}" aria-pressed="${!by}" data-way="">🎹 Play it through</button><button class="btn small ${by?'csel':''}" aria-pressed="${by}" data-way="1">Note by note</button></div>
+   <div class="say" aria-live="polite">${rec?'● Play along now…':this.msg||(ns?'Play the right note to change this one.':by?`Find the melody of part ${this.sel+1} ${where}, one note at a time. ${p.mel.length&&!ok?'These are spaced evenly. Play it through when you know it, and Mine will have your timing.':''}`:p.mel.length?(ok?'Mine plays this the way you played it. To play it again, just start.':'These notes are spaced evenly. Play it through, and Mine will have your timing.'):`Play the melody of part ${this.sel+1} ${where}, with the song or on your own. Mine plays it back the way you played it.`)}</div>${cmp}${ok?this.pic(p):''}<div class="row tmel" id="trMel">${p.mel.map((n,i)=>`<button class="btn mn ${i===this.ns?'csel':''}" data-m="${i}"><b>${this.name(n.m)}</b>${d.home!=null?`<small>${this.deg(n.m)}</small>`:''}</button>`).join('')}</div>
+   <div class="row trk">${ns?'<button class="btn small" id="trOk">Done</button>':''}${p.mel.length?`<button class="btn small" id="trBk">${ns?'Delete note':'⌫ Last'}</button>`:''}${this.hasOld(p)?'<button class="btn small" id="trUn">↶ Undo</button>':''}${p.mel.length?'<button class="btn small" id="trClr">Clear</button>':''}<button class="btn small ${rec?'csel':''}" id="trRec" ${dis}>${rec?'■ Stop':'● With the song'}</button></div>${by?'':'<p class="small muted">Stop for a few seconds, or let the song come round again, and your next note starts a new take. Undo brings the last one back.</p>'}${wr}`}
   else{const td=this.todo(),sent=d.sent&&CR().mine&&mine().some(m=>m.id===d.sent),q=p.ch&&ch(p.ch),r=q?q.o:p.bass!=null?p.bass:0,inv=P.some(z=>z.ch&&z.bass!=null&&z.bass!==ch(z.ch).o);
    h+=`<p class="muted">${p.bass==null?'Find the bass of this part first, and I can suggest chords. Or pick one yourself.':`These hold your bass note ${this.name(p.bass)}. Pick the one that sounds like the song.`}</p>${say}${p.bass==null?'':`<div class="tch">${trSuggest(p,d.home,d.min).map(z=>`<button class="btn ${z.x===p.ch?'csel':''}" data-c="${z.x}"><b>${this.cn({ch:z.x,bass:p.bass})}</b><small>${z.of?`${z.n} of ${z.of} melody notes`:''}</small></button>`).join('')}</div>`}
    <div class="row small muted tany"><label>Another chord <select id="trR" aria-label="Root">${KEYN.map((n,i)=>`<option value="${i}" ${i===r?'selected':''}>${n}</option>`).join('')}</select></label><select id="trTy" aria-label="Chord type"><option value="">type…</option>${LIB.map(c=>`<option value="${c.id}" ${q&&q.id===c.id?'selected':''}>${tName(c)}</option>`).join('')}</select></div>${cmp}
    <div class="trz"><div class="row"><button class="btn" id="trAllM" ${P.some(z=>this.has(z))?'':'disabled'}>▶ All of mine</button>${sent?'<button class="btn primary" id="trOpen">Open in Reharmonize →</button><button class="btn" id="trSend" '+(td?'disabled':'')+'>Send again</button>':`<button class="btn primary" id="trSend" ${td?'disabled':''}>Send to Reharmonize →</button>`}</div><p class="small muted">${td||`Each part becomes one bar of <select id="trBt" aria-label="Beats in a bar"><option ${d.b===4?'selected':''}>4</option><option ${d.b===3?'selected':''}>3</option></select> beats.${inv?' A chord with a slash opens from its root there.':''}${sent?' Sending again replaces the melody and chords you sent before.':''}`}</p></div>`}
   if(st&&d.id==='tune')h+=`<div class="row"><button class="btn small" id="trAns">Show the answer</button></div>`;
-  const sx=this.el.querySelector('.tparts'),x0=sx?sx.scrollLeft:0;$('trB').innerHTML=h;const sy=this.el.querySelector('.tparts'),cs=sy&&sy.querySelector('.csel');if(cs){sy.scrollLeft=x0;const l=cs.offsetLeft-sy.offsetLeft;if(l<sy.scrollLeft+20||l+cs.offsetWidth>sy.scrollLeft+sy.clientWidth-20)sy.scrollLeft=l-sy.clientWidth/2+cs.offsetWidth/2}const on=(id,f)=>{const e=$(id);if(e)e.onclick=f},all=(s,f)=>this.el.querySelectorAll(s).forEach(b=>b.onclick=()=>f(b.dataset));
-  on('trGo',()=>this.mode==='song'?this.end():this.song('song'));on('trLoop',()=>{this.loop=!this.loop;this.body()});all('[data-sp]',x=>{d.sp=+x.sp;save();if(this.P)this.P.rate(d.sp);if(['mine','turn'].includes(this.mode))this.end();else this.body()});
-  all('[data-st]',x=>{const s=+x.st;if(s!==this.step){this.step=s;this.msg='';if(this.ear){this.ear=false;Mic.rest()}if(this.mode&&this.mode!=='song')this.halt()}this.body()});all('.tp',x=>{const w=this.mode;this.sel=+x.i;this.ns=null;this.msg='';if(w==='song'||w==='turn')this.song(w);else if(w==='mine')this.playMine();else{if(w)this.halt();if(st===0&&this.ready)this.song('song');else this.body()}});
+  const sx=this.el.querySelector('.tparts'),x0=sx?sx.scrollLeft:0,ml=$('trMel'),mx=ml?ml.scrollLeft:0;$('trB').innerHTML=h;if($('trMel'))$('trMel').scrollLeft=this.take||this.byOne&&this.ns==null?1e5:mx;const sy=this.el.querySelector('.tparts'),cs=sy&&sy.querySelector('.csel');if(cs){sy.scrollLeft=x0;const l=cs.offsetLeft-sy.offsetLeft;if(l<sy.scrollLeft+20||l+cs.offsetWidth>sy.scrollLeft+sy.clientWidth-20)sy.scrollLeft=l-sy.clientWidth/2+cs.offsetWidth/2}const on=(id,f)=>{const e=$(id);if(e)e.onclick=f},all=(s,f)=>this.el.querySelectorAll(s).forEach(b=>b.onclick=()=>f(b.dataset));
+  on('trGo',()=>this.mode==='song'?this.end():this.song('song'));on('trLoop',()=>{this.loop=!this.loop;this.body()});all('[data-sp]',x=>{this.fin();d.sp=+x.sp;save();if(this.P)this.P.rate(d.sp);if(['mine','turn'].includes(this.mode))this.end();else this.body()});
+  all('[data-st]',x=>{const s=+x.st;if(s!==this.step){this.fin();this.step=s;this.msg='';if(this.ear){this.ear=false;Mic.rest()}if(this.mode&&this.mode!=='song')this.halt()}this.body()});all('.tp',x=>{const w=this.mode;this.fin();this.sel=+x.i;this.ns=null;this.msg='';if(w==='song'||w==='turn')this.song(w);else if(w==='mine')this.playMine();else{if(w)this.halt();if(st===0&&this.ready)this.song('song');else this.body()}});
   on('trMk',()=>this.startMark());if($('trMark'))$('trMark').onpointerdown=e=>{e.preventDefault();this.mark()};on('trDone',()=>this.doneMark());all('[data-n]',x=>{const[k,v]=x.n.split(',');this.nudge(k,+v)});on('trSplit',()=>this.split());on('trDel',()=>{if(this.has(p)&&!confirm('Delete this part and what you wrote down for it?'))return;this.halt();P.splice(this.sel,1);save();this.body()});
   all('[data-min]',x=>{d.min=+x.min;save();this.body();if(!this.mode){audio.resume();resolveHome(d.home,!!d.min)}});on('trHome',()=>{this.halt();audio.resume();resolveHome(d.home,!!d.min);this.body()});
   if($('trW'))$('trW').onchange=e=>{this.write=e.target.checked};on('trEar',()=>this.listen());on('trMine',()=>this.mode==='mine'?this.end():this.playMine());on('trTurn',()=>this.mode==='turn'?this.end():this.song('turn'));
-  all('.mn',x=>{this.ns=this.ns===+x.m?null:+x.m;this.msg='';if(!this.mode){audio.resume();audio.piano(p.mel[+x.m].m,audio.now()+0.01,0.8,0.9,audio.sfx)}this.body()});on('trBk',()=>{p.mel.splice(this.ns!=null?this.ns:p.mel.length-1,1);this.ns=null;this.msg='';save();this.body()});on('trRec',()=>this.mode==='rec'?this.end():this.record());
+  all('.mn',x=>{this.fin();this.ns=this.ns===+x.m?null:+x.m;this.msg='';if(!this.mode){audio.resume();audio.piano(p.mel[+x.m].m,audio.now()+0.01,0.8,0.9,audio.sfx)}this.body()});on('trBk',()=>{this.fin();this.back1(p);p.mel.splice(this.ns!=null?this.ns:p.mel.length-1,1);if(!p.mel.length)delete p.ex;this.ns=null;this.msg='';save();this.body()});on('trRec',()=>this.mode==='rec'?this.end():this.record());on('trUn',()=>{if(this.mode==='mine')this.halt();this.undo()});on('trClr',()=>{if(this.mode==='mine')this.halt();this.clear()});on('trOk',()=>{this.ns=null;this.body()});all('[data-way]',x=>{this.fin();this.byOne=!!x.way;this.ns=null;this.msg='';if(this.mode==='rec')this.halt();this.body()});
   all('[data-c]',x=>this.setCh(x.c));const any=()=>{if($('trTy').value)this.setCh($('trR').value+':'+$('trTy').value)};if($('trR')){$('trR').onchange=any;$('trTy').onchange=any}if($('trBt'))$('trBt').onchange=e=>{d.b=+e.target.value;save()};
   on('trChk',()=>this.check());all('.ck[data-k]',x=>{this.look={k:x.k,i:+x.i};if(+x.i>=0){if(this.mode)this.halt();this.sel=+x.i}this.body();const e=$('ckLook');if(e)e.scrollIntoView({block:'nearest'})});on('ckShow',()=>{this.look.show=true;this.body()});on('ckTurn',()=>this.mode==='turn'?this.end():this.song('turn'));on('ckGo',()=>{const L=this.look;this.halt();this.step={home:1,bass:2,mel:3,ch:4}[L.k];if(L.i>=0){this.sel=L.i;this.body();this.song('song')}else this.body();$('main').scrollTop=0});
   on('trAllM',()=>this.playMine(true));on('trSend',()=>this.send());on('trOpen',()=>{CR().song=d.sent;save();go('reharm')});
@@ -2448,29 +2503,29 @@ function flowReport(s,focus,recent){const f=FTIPS.find(t=>t.id===focus),done=f&&
  const T=FTIPS.map(t=>({t,w:t.need(s)-(t.id===focus?(done?9:0.1):0)-(recent.includes(t.id)&&t.id!==focus?0.3:0)-(t.ok(s)?0.3:0)})).sort((a,b)=>b.w-a.w)[0].t;return{good,tip:T,done:!!done}}
 
 class FlowPage{
- constructor(el,arg){this.el=el;if(arg)FL().loop=arg;this.on=false;this.rep=null;this.take=null;this.render()}
+ constructor(el,arg){this.el=el;if(arg)FL().loop=arg;this.on=false;this.rep=null;this.take=null;this.sustain=true;const u1=Bus.on('noteoff',e=>{const x=this.on&&this.log.filter(r=>r.m===e.note&&r.off==null).pop();if(x)x.off=Math.max(x.on+1,e.time-x.cal)}),u2=Bus.on('pedal',(d,t)=>{if(this.on)this.ped.push({t:(t||performance.now())-S.calib,d})});this.un=()=>{u1();u2()};this.render()}
  get l(){return flowLoop()} get key(){const k=FL().keys[this.l.id];return k>=0&&k<=11?k:this.l.key} get bpm(){return Math.round(this.l.bpm*[0.8,1,1.2][FL().sp+1])}
  dark(){return true} onSung(){}
- destroy(){this.halt();this.guides(true)}
+ destroy(){this.un();this.halt();this.guides(true)}
  pause(){if(this.on){this.stop(true)}else this.halt()}
  replay(){} spaceKey(){this.on?this.stop():this.start()}
  halt(){this.on=false;this.back=false;audio.stopAll();clearTimeout(this.tm);this.now=-1}
  /* schedule bar by bar, a little ahead, so the loop can run for as long as it's played over */
  run(from,count,t,o){const bt=60/this.bpm,bd=this.band;let n=from;const step=()=>{if(o.bus.dead)return;if(count!=null&&n>=from+count){audio.later(()=>this.finishBack(),t);return}
    bd.bar(o,n,t,bt);const k=n,tt=t;if(this.on)this.barsAt[k]=audio.ctxToPerf(tt);audio.later(()=>this.at(k),tt);n++;t+=this.l.b*bt;audio.later(step,t-0.7)};step()}
- start(){if(this.on)return;audio.resume();audio.stopAll();Mic.rest();const l=this.l,bt=60/this.bpm;this.band=flowBand(l,this.key);this.on=true;this.back=false;this.log=[];this.barsAt=[];this.rep=null;this.show();
+ start(){if(this.on)return;audio.resume();audio.stopAll();Mic.rest();const l=this.l,bt=60/this.bpm;this.band=flowBand(l,this.key);this.on=true;this.back=false;this.log=[];this.ped=[{t:-1e9,d:Input.pedal}];this.barsAt=[];this.rep=null;this.show();
   const o=this.band.mk(),t0=audio.now()+0.2;this.cnt=l.b===2?4:l.b;for(let k=0;k<this.cnt;k++){audio.click(t0+k*bt,o.bus,k===0);audio.later(()=>this.say(`<b>${k+1}</b>`),t0+k*bt)}
   this.at(-1);const f=FTIPS.find(t=>t.id===FL().focus);audio.later(()=>this.say(f?`This time: ${f.tip.charAt(0).toLowerCase()+f.tip.slice(1)}`:'Play anything. Leaving space is part of playing.'),t0+this.cnt*bt-0.05);this.run(0,null,t0+this.cnt*bt,o)}
- onNote(e){if(e.src==='mic'||!this.on)return;if(this.log.length<4000)this.log.push({m:e.note,t:e.time-(S.calib||0),v:e.vel,src:e.src})}
+ onNote(e){if(e.src==='mic'||!this.on)return;if(this.log.length<4000){const cal=e.src==='midi'?S.calib||0:0,t=e.time-cal;this.log.push({m:e.note,t,on:t,off:null,cal,v:e.vel,src:e.src})}}
  stop(quiet){if(!this.on)return;const now=performance.now(),B=this.barsAt,bt=60000/this.bpm,l=this.l;this.halt();const played=B.filter(x=>x<=now).length;
   /* where each note fell, against the bar that was really sounding */
-  const N=B.length?this.log.filter(x=>x.t>B[0]-bt*0.4).map(x=>{const b=(x.t-B[0])/bt,i=Math.max(0,Math.floor(b/l.b+0.06)),q=Math.round(b*2)/2;return{b,m:x.m,v:x.v,src:x.src,chord:chordPcs(l.R[i%l.R.length],this.key).includes(pc(x.m)),late:(b-q)*bt}}).filter(x=>x.b<played*l.b):[];
+  ringOut(this.log,this.ped,now);const N=B.length?this.log.filter(x=>x.t>B[0]-bt*0.4).map(x=>{const b=(x.t-B[0])/bt,i=Math.max(0,Math.floor(b/l.b+0.06)),q=Math.round(b*2)/2;return{b,d:(x.end-x.on)/bt,m:x.m,v:x.v,src:x.src,chord:chordPcs(l.R[i%l.R.length],this.key).includes(pc(x.m)),late:(b-q)*bt}}).filter(x=>x.b<played*l.b):[];
   const f=FL();this.take=N.length?{N,bars:played,bpm:this.bpm,key:this.key,id:l.id}:null;f.n++;
   if(N.length>=6&&played>=2){const r=flowReport(flowStats(N,l,played,bt/1000),f.focus,f.recent||[]);this.rep=r;f.focus=r.tip.id;f.recent=[r.tip.id].concat(f.recent||[]).slice(0,3)}else this.rep={short:true};
   save();this.show();if(!quiet&&isPhone())$('flRep').scrollIntoView({block:'nearest'})}
  /* the last take again, with the band */
  hear(){if(this.back){this.halt();return this.show()}const T=this.take;if(!T)return;audio.resume();this.halt();this.band=flowBand(this.l,this.key);this.back=true;this.show();const b=this.l.b,bt=60/this.bpm,from=Math.max(0,T.bars-16),o=this.band.mk(),t0=audio.now()+0.2;
-  T.N.forEach((x,i)=>{const k=x.b-from*b;if(k<-0.4)return;const nx=T.N[i+1];audio.piano(x.m,Math.max(audio.now(),t0+k*bt),Math.min(1.1,Math.max(0.25,nx?(nx.b-x.b)*bt*1.2:1.1)),0.95,o.bus);audio.later(()=>{this.flash(x.m)},t0+k*bt)});this.run(from,T.bars-from,t0,o)}
+  T.N.forEach(x=>{const k=x.b-from*b;if(k<-0.4)return;audio.piano(x.m,Math.max(audio.now(),t0+k*bt),Math.max(0.05,x.d*bt),softly(x.v||90),o.bus);audio.later(()=>{this.flash(x.m)},t0+k*bt)});this.run(from,T.bars-from,t0,o)}
  finishBack(){if(this.back){this.halt();this.show()}}
  flash(m){const p=this.el.querySelector(`.pad[data-m="${m}"]`);[p].concat(Kbd.els[m]&&!G()?Kbd.els[m]:G()?Kbd.at(m):[]).filter(Boolean).forEach(e=>{e.classList.add('on');setTimeout(()=>e.classList.remove('on'),180)})}
  say(h){const s=$('flSay');if(s)s.innerHTML=h}
