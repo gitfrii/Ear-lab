@@ -130,6 +130,12 @@ button,select,label{touch-action:manipulation}html{-webkit-text-size-adjust:100%
 .phone #overlay{padding:14px;align-items:safe center;overflow:auto}.phone #overlay .card{padding:26px 18px}
 @media (max-height:500px){.phone #kbd{height:84px}.phone #kbd.fret{height:112px}.phone #mini{height:14px}.phone .fc b{width:15px;height:15px;margin:-7.5px 0 0 -7.5px;font-size:9px;line-height:15px}.phone header{padding-top:4px;padding-bottom:4px}}
 html:has(.phone){touch-action:pan-x pan-y}.phone main *,.phone nav *,.phone header *,.phone #overlay *{touch-action:pan-x pan-y}
+.cbars{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0}.cbar{padding:9px 3px;min-width:0;text-align:center}.cbar small{display:block;font-size:12px;color:var(--muted);line-height:1.3;min-height:16px}.cbar b{display:block;font-size:17px;margin-top:3px;overflow-wrap:anywhere}.cbar.now{background:#3a3524}
+.chs .btn{min-width:84px;font-weight:650}.chs small{color:var(--muted);font-weight:500;margin-right:3px}.say{margin:12px 0;min-height:26px}.say .ok{color:var(--good)}.say .wa{color:var(--warn)}
+.copts{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:8px;margin:8px 0 10px}.copts .btn{text-align:left;padding:9px 12px;color:var(--text)}.copts .btn.csel b{color:var(--acc)}.copts b{font-size:16px}.copts small{display:block;font-size:12.5px;line-height:1.35;color:var(--muted)}.copts .tg{color:#8fb7e8}
+.cver{display:flex;gap:6px;margin:6px 0}.cver [data-v]{flex:1;text-align:left;line-height:1.5}.cact{margin-top:12px}
+.phone .cbars{gap:6px}.phone .cbar{padding:7px 2px}.phone .cbar b{font-size:14.5px}.phone .cbar small{font-size:11.5px}.phone .copts{grid-template-columns:1fr 1fr}.phone .copts .btn{padding:8px 10px}.phone .chs .btn{flex:1 1 28%;min-width:0}.phone .ctabs .btn{flex:1}.phone #crLv{flex-wrap:nowrap;gap:6px}.phone #crLv .btn{flex:1 1 auto;padding:5px 4px;font-size:13px}.phone .cact .btn{flex:1 1 28%;padding:8px 4px;font-size:14px;white-space:nowrap}
+.say:empty{margin:0;min-height:12px}.phone .crsel{flex-wrap:nowrap;margin-top:8px!important}.phone .crsel label span{display:none}.phone .crsel label:first-child{flex:1;min-width:0}.phone #crSong{width:100%}
 </style>
 </head>
 <body>
@@ -156,6 +162,9 @@ html:has(.phone){touch-action:pan-x pan-y}.phone main *,.phone nav *,.phone head
     <button data-view="chq" data-t="Chord Quality">6 · Chord Quality</button>
     <button data-view="myc" data-t="My Chords by Ear">7 · My Chords by Ear</button>
     <button data-view="moves" data-t="Chord Moves">8 · Chord Moves</button>
+    <div class="sep">Create</div>
+    <button data-view="harm">Harmonize</button>
+    <button data-view="reharm">Reharmonize</button>
     <div class="sep">Chords</div>
     <button data-view="chords">Chord library</button>
     <div class="sep">Hands</div>
@@ -1650,7 +1659,7 @@ function renderGuitarSetup(main){
 }
 
 /* ================= BACKUP ================= */
-const BKEYS=['settings','m','g','sessions','tech','ch','mv'];
+const BKEYS=['settings','m','g','sessions','tech','ch','mv','cr'];
 const backupCard=()=>`<div class="card"><h3>Move your progress</h3><p class="muted small">Progress stays on this device, in this browser. To carry it to another one, save it to a file here and load that file there.</p><div class="row"><button class="btn small" id="bSave">Save to a file</button><button class="btn small" id="bLoad">Load from a file</button><input type="file" id="bFile" accept=".json,application/json" style="display:none"></div><p class="small" id="bMsg" aria-live="polite"></p></div>`;
 function wireBackup(main){const msg=t=>{$('bMsg').textContent=t};
  $('bSave').onclick=()=>{const o={app:'earlab',v:1};BKEYS.forEach(k=>{if(store[k])o[k]=store[k]});const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:'application/json'}));a.download='ear-lab-progress.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
@@ -1669,6 +1678,204 @@ document.addEventListener('gesturestart',e=>{if(isPhone())e.preventDefault()},{p
 function redraw(el){const f=el.contains(document.activeElement)&&document.activeElement,d=el.style.display;el.style.display='none';void el.offsetHeight;el.style.display=d;if(f&&f!==document.activeElement)f.focus({preventScroll:true})}
 new MutationObserver(l=>{if(!isPhone())return;const S=new Set();l.forEach(m=>{const n=m.target.nodeType===1?m.target:m.target.parentElement;const b=n&&n.closest('.btn,.controls');if(!b||!b.isConnected||b.id==='micBtn')return;S.add(b.closest('.controls')||b)});S.forEach(redraw)}).observe(document.body,{subtree:true,childList:true,characterData:true});
 
+/* ================= CREATE: MELODIES ================= */
+/* Melodies are written in scale degrees: "5," is below home, "1'" is an octave up, ":2" is the length in beats, "-" is a rest, "|" starts a bar.
+   "ref" is a common way to harmonize the tune, one chord a bar. The familiar tunes are traditional or long out of copyright. */
+const CRG=[['Three chords','Chords 1, 4 and 5'],['Five chords','Adds 2 minor and 6 minor'],['Wider','Adds 3 minor, and minor keys']];
+const SONGS=[
+ {id:'four',g:0,name:'Four notes',key:0,b:4,bpm:92,mel:'3:4|1:4|2:4|1:4',ref:'1 4 5 1'},
+ {id:'twinkle',g:0,name:'Twinkle, Twinkle',key:0,b:2,bpm:84,mel:'1 1|5 5|6 6|5:2|4 4|3 3|2 2|1:2',ref:'1 1 4 1 4 1 5 1'},
+ {id:'sunday',g:0,name:'Sunday walk',key:7,b:4,bpm:96,mel:"5:2 3:2|6:2 4:2|5:2 3 1|2:4|5:2 3:2|6:3 5|4 2 7,:2|1:4",ref:'1 4 1 5 1 4 5 1'},
+ {id:'jingle',g:0,name:'Jingle Bells',key:7,b:4,bpm:132,mel:'3 3 3:2|3 3 3:2|3 5 1:1.5 2:.5|3:4|4 4 4:1.5 4:.5|4 3 3 3:.5 3:.5|5 5 4 2|1:4',ref:'1 1 1 1 4 1 5 1'},
+ {id:'silent',g:0,name:'Silent Night',key:10,b:3,bpm:88,mel:"5:1.5 6:.5 5|3:3|5:1.5 6:.5 5|3:3|2':2 2'|7:3|1':2 1'|5:3",ref:'1 1 1 1 5 5 1 1'},
+ {id:'grace',g:0,name:'Amazing Grace, ending',key:7,b:3,bpm:84,pick:'3:.5 5:.5',mel:'5:2 3:.5 1:.5|3:2 2|1:2 6,|5,:2 5,|1:2 3:.5 1:.5|3:2 2|1:3|1:2 -',ref:'1 1 4 1 1 1 1 1'},
+ {id:'ode',g:0,name:'Ode to Joy',key:2,b:4,bpm:112,mel:'3 3 4 5|5 4 3 2|1 1 2 3|3:1.5 2:.5 2:2|3 3 4 5|5 4 3 2|1 1 2 3|2:1.5 1:.5 1:2',ref:'1 5 1 5 1 5 1 1'},
+ {id:'auld',g:1,name:'Auld Lang Syne',key:5,b:4,bpm:96,pick:'5,',mel:'1:1.5 1:.5 1 3|2:1.5 1:.5 2 3|1:1.5 1:.5 3 5|6:3 6|5:1.5 3:.5 3 1|2:1.5 1:.5 2 3|1:1.5 6,:.5 6, 5,|1:4',ref:'1 5 1 4 1 5 6m 1'},
+ {id:'river',g:1,name:'Slow river',key:0,b:4,bpm:80,mel:"3:3 5|3:2 1:2|4:2 6:2|5:2 2:2|5:3 3|1':2 6:2|7:2 5:2|1':4",ref:'1 6m 2m 5 1 4 5 1'},
+ {id:'train',g:1,name:'Late train',key:9,b:4,bpm:92,mel:"1':3 7|6:2 1':2|5:3 3|2:3 5|1':3 7|6:2 4:2|5:2 7:2|1':4",ref:'6m 4 1 5 6m 2m 5 1'},
+ {id:'window',g:2,name:'Open window',key:5,b:4,bpm:84,mel:"3:2 5:2|7:3 5|6:3 5|5:2 2:2|3:2 5:2|7:3 5|6 7 2':2|1':4",ref:'1 3m 4 5 1 3m 5 1'},
+ {id:'kings',g:2,min:1,name:'We Three Kings',key:4,b:3,bpm:120,mel:'5:2 4|b3:2 1|2 b3 2|1:3|5:2 4|b3:2 1|2 b3 2|1:3',ref:'1m 1m 5 1m 1m 1m 5 1m'},
+ {id:'green',g:2,min:1,name:'Greensleeves, ending',key:9,b:3,bpm:104,pick:'1',mel:'b3:2 4|5:1.5 6:.5 5|4:2 2|b7,:1.5 1:.5 2|b3:1.5 2:.5 1|7,:1.5 6,:.5 7,|1:3|1:2 -',ref:'1m b3 b7 b7 1m 5 1m 1m'}
+];
+const DSEMI={1:0,2:2,3:4,4:5,5:7,6:9,7:11};
+/* simple chords by their number in the key */
+const NUM={'1':[0,'maj'],'2m':[2,'min'],'3m':[4,'min'],'4':[5,'maj'],'5':[7,'maj'],'6m':[9,'min'],'1m':[0,'min'],'4m':[5,'min'],'b3':[3,'maj'],'b6':[8,'maj'],'b7':[10,'maj']};
+const CHOICES=s=>s.min?['1m','4m','5','b3','b6','b7']:[['1','4','5'],['1','4','5','2m','6m'],['1','4','5','2m','6m','3m']][s.g];
+const parseN=(str)=>str.trim().split(/\s+/).map(x=>{const m=x.match(/^(-|(b|#)?([1-7])([,'])?)(?::([\d.]+))?$/),d=m[5]?+m[5]:1;if(m[1]==='-')return{o:null,d};
+ return{o:DSEMI[m[3]]+(m[2]==='b'?-1:m[2]==='#'?1:0)+(m[4]===','?-12:m[4]?12:0),dg:+m[3],ac:m[2]||'',d}});
+SONGS.forEach(s=>{s.bars=s.mel.split('|').map(parseN);s.pk=s.pick?parseN(s.pick):[];s.R=s.ref.split(' ').map(n=>NUM[n].join(':'));
+ /* the next note of each note, so a passing note can be told from one that is left hanging */
+ const all=s.pk.concat(...s.bars).filter(n=>n.o!=null);all.forEach((n,i)=>n.nx=all[i+1]?all[i+1].o:null)});
+const song=id=>SONGS.find(s=>s.id===id)||SONGS[0];
+
+/* ================= CREATE: THE RULES ================= */
+/* A chord is stored as "distance above home:type", so a saved version works in any key. */
+const ch=x=>{const [o,id]=x.split(':');return{o:+o,id,c:lib(id),k:x}};
+const okChord=x=>typeof x==='string'&&/^(\d|1[01]):\w+$/.test(x)&&!!lib(x.split(':')[1]);
+/* spelled for the key: a passing chord on the way up gets a sharp, a borrowed chord gets a flat */
+function crRoot(o,id,key){const up=id==='dim7'||id==='m7b5',D=[[0,0],up?[0,1]:[1,-1],[1,0],up?[1,1]:[2,-1],[2,0],[3,0],up?[3,1]:[4,-1],[4,0],up?[4,1]:[5,-1],[5,0],[6,-1],[6,0]][o];
+ const L='CDEFGAB',LP=[0,2,4,5,7,9,11],li=(L.indexOf(KEYN[key][0])+D[0])%7,p=pc(key+o);let d=pc(p-LP[li]);if(d>6)d-=12;const n=L[li]+(d===1?'♯':d===-1?'♭':'');
+ return Math.abs(d)>1||['F♭','C♭','E♯','B♯'].includes(n)?NAMES[p]:n}
+const crC=(x,key)=>{const q=ch(x);return{...q.c,rn:crRoot(q.o,q.id,key)}};
+const crName=(x,key)=>{const c=crC(x,key);return c.rn+c.sym};
+const melName=(n,key)=>{const L='CDEFGAB',LP=[0,2,4,5,7,9,11],li=(L.indexOf(KEYN[key][0])+n.dg-1)%7,p=pc(key+n.o);let d=pc(p-LP[li]);if(d>6)d-=12;return Math.abs(d)>1?NAMES[p]:L[li]+(d===1?'♯':d===-1?'♭':'')};
+const TN={'1':'root','3':'3rd','b3':'♭3','5':'5th','7':'7th','b7':'♭7','9':'9th','6':'6th','13':'13th','2':'2nd','4':'4th','11':'11th'};
+const tn=t=>TN[t]||tLabel(t);
+const isDom=c=>c.f.includes('b7')&&c.f.includes('3');
+/* colors a melody note may add on top of a chord that doesn't already have them */
+function safe(c){if(isDom(c))return['9','13'].filter(t=>!c.f.some(f=>/^[b#](9|5)$/.test(f)));if(c.f.includes('b3')&&c.f.includes('5'))return c.f.includes('b7')?['9','11']:['9'];if(c.f.includes('3')&&c.f.includes('5'))return['9','6'];return[]}
+const roleOf=(n,x)=>{const q=ch(x),i=pc(n.o-q.o);return q.c.f.find(t=>TONE[t]===i)||safe(q.c).find(t=>TONE[t]===i&&q.c.g>0)||null};
+/* the note that matters most in a bar: the one that sounds longest in all, or the first of equals */
+const mainNote=bar=>{const N=bar.filter(n=>n.o!=null),T=n=>N.reduce((a,b)=>a+(b.o===n.o?b.d:0),0);return N.reduce((a,b)=>T(b)>T(a)?b:a,N[0])};
+const passes=n=>n.nx!=null&&n.nx!==n.o&&Math.abs(n.nx-n.o)<=2;
+/* how much of the bar sits inside the chord, 0 to 1. The first note counts more, and a note that steps onward counts half. */
+function share(bar,x){let a=0,b=0;bar.forEach((n,i)=>{if(n.o==null)return;const w=n.d*(i?1:1.5);b+=w;a+=roleOf(n,x)?w:passes(n)?w/2:0});return b?a/b:1}
+/* does a colorful chord carry the melody? */
+function carries(bar,x){const q=ch(x),m=mainNote(bar),r=roleOf(m,x);if(!r||share(bar,x)<0.6)return null;
+ if(bar.some(n=>n.o!=null&&!roleOf(n,x)&&!(passes(n)&&n.d<=1.5)))return null;
+ /* a chord note a half step under the melody grinds against it */
+ if(bar.some(n=>n.o!=null&&n.d>=1&&roleOf(n,x)&&q.c.f.some(t=>TONE[t]!==pc(n.o-q.o)&&pc(n.o-q.o-TONE[t])===1)))return null;
+ return r}
+/* The chords to choose from. Each line: distance above home, types, level, kind, and the roots it may lead to (null = anywhere). */
+const TO=(...a)=>a;
+const POOL={maj:[
+ [0,'maj7 maj9 69 6 add9',1,'home'],[9,'m7 m9 m11',1,'rel'],[4,'m7',1,'rel'],[5,'maj7 maj9 6 maj7s11',1,'rel'],[2,'m7 m9 m11',1,'rel'],[7,'7 9 13 7sus4 9sus4 13sus4',1,'pull',TO(0,9,5,4)],
+ [2,'7 9 13',2,'dom',TO(7)],[4,'7 7b9 7s9 7s5',2,'dom',TO(9)],[9,'7 9 7b9 7s5',2,'dom',TO(2)],[0,'7 9 13',2,'dom',TO(5)],[11,'7 7b9 7s5',2,'dom',TO(4)],
+ [1,'dim7',2,'pass',TO(2)],[3,'dim7',2,'pass',TO(4)],[6,'dim7 m7b5',2,'pass',TO(7)],[8,'dim7',2,'pass',TO(9)],
+ [5,'m6 m7 m9 mM7',3,'bor',TO(0,7,4,10)],[10,'7 9 13 7s11',3,'back',TO(0,9)],[10,'maj7 maj9',3,'bor',TO(5,0,9)],[8,'maj7 maj9 6',3,'bor'],[3,'maj7 maj9',3,'bor',TO(5,8,2,1)],[2,'m7b5',3,'bor',TO(7,0)],[7,'m7 m9',3,'bor',TO(0,5)],[1,'maj7 maj9',3,'bor',TO(0)],
+ [7,'7b9 7s9 7s5 7alt 13b9 7s11',4,'alt',TO(0,9)],[1,'7 9 13 7s11',4,'swap',TO(0)],[3,'7 9 13 7s11',4,'swap',TO(2)],[8,'7 9 13 7s11',4,'swap',TO(7)],[6,'7 9 13 7s11',4,'swap',TO(5)],[10,'7 9 13 7s11',4,'swap',TO(9)],[5,'7 9 13 7s11',4,'swap',TO(4)]],
+ min:[
+ [0,'m7 m9 m6 mM7',1,'home'],[3,'maj7 maj9 6',1,'rel'],[5,'m7 m9 m6',1,'rel'],[8,'maj7 maj9 6',1,'rel'],[10,'7 9 13',1,'pull',TO(3,0,8)],[2,'m7b5',1,'rel',TO(7)],[7,'7 7b9 7s5',1,'pull',TO(0,8)],[7,'m7',1,'rel'],
+ [0,'7 7b9 7s5',2,'dom',TO(5)],[2,'7 7b9',2,'dom',TO(7)],[3,'7 9 13',2,'dom',TO(8)],[5,'7 9 13',2,'dom',TO(10)],[11,'dim7',2,'pass',TO(0)],[6,'dim7 m7b5',2,'pass',TO(7)],[4,'dim7',2,'pass',TO(5)],[9,'dim7',2,'pass',TO(10)],
+ [5,'7 9',3,'bor',TO(0)],[1,'maj7 maj9',3,'bor',TO(0,7)],[9,'m7b5',3,'bor',TO(8,2)],[0,'maj add9 6',3,'end'],[2,'m7',3,'bor',TO(7)],
+ [7,'7s9 7alt 13b9',4,'alt',TO(0)],[1,'7 9 13 7s11',4,'swap',TO(0)],[8,'7 9 13 7s11',4,'swap',TO(7)],[6,'7 9 7s11',4,'swap',TO(5)],[4,'7 9 7s11',4,'swap',TO(3)]]};
+const KIND={plain:'the plain chord',home:'home, with more color',rel:'from the same key',pull:'pulls onward',dom:'pulls into',pass:'passes up to',bor:'borrowed from ',back:'back door to',end:'surprise bright ending',alt:'more tension into',swap:'tritone swap, slides to'};
+const RLEV=[['Richer','Fuller versions of the chords, and their close relatives in the key.'],['Passing','Adds chords whose only job is to lead into the next one.'],['Borrowed','Adds chords from the parallel key: minor chords in a major key, and the other way round.'],['Swaps','Adds tritone swaps and 7ths with altered notes.']];
+const ADJ={maj:'plain',min:'plain, dark',maj7:'dreamy',maj9:'lush','69':'open, finished','6':'sweet',add9:'sparkling',m7:'smooth',m9:'velvety',m11:'floating',m6:'bittersweet',mM7:'mysterious',m7b5:'yearning',dim7:'suspenseful','7':'restless','9':'rich','13':'full, warm','7sus4':'waiting','9sus4':'gospel, waiting','13sus4':'shining, waiting',maj7s11:'bright, floating','7s11':'glowing','7b9':'dramatic','7s9':'gritty','7s5':'stretched','7alt':'very tense','13b9':'sweet and sharp'};
+const RESTFUL=['home','rel','bor','end'];
+/* how naturally one root moves to the next */
+const flow=(a,b)=>{const d=pc(b-a);return d===5?3:d===11?2.6:d===1?2:d===0?0.3:d===7||d===2||d===10?1.2:1};
+/* every chord that can carry this bar, given the chords around it, best first */
+function options(s,bar,prev,next,level){const last=next==null,out=[],B=s.bars[bar],nq=next&&ch(next),pq=prev&&ch(prev);
+ POOL[s.min?'min':'maj'].forEach(([o,ids,lv,kind,to])=>{if(lv>level)return;
+  if(last){if(!RESTFUL.includes(kind)||!(s.min?[0,8]:[0,9,8,1]).includes(o))return}else{if(kind==='end')return;if(to&&!to.includes(nq.o))return;
+   /* a chord that pulls hard should land on something, not on the same root again */
+   if(nq.o===o&&kind!=='home'&&kind!=='rel'&&kind!=='pull')return}
+  ids.split(' ').forEach((id,i)=>{const x=o+':'+id;if(out.some(z=>z.x===x))return;const r=carries(B,x);if(!r)return;
+   let v=(next?flow(o,nq.o):o===0?3:1)+(prev?flow(pq.o,o)*0.8:0)+(['1','5'].includes(r)?0:0.8)+(lv===level?1.4:0)-i*0.12;
+   if(prev&&prev===x||next===x)v-=1.5;out.push({x,o,id,lv,kind,r,v})})});
+ return out.sort((a,b)=>b.v-a.v)}
+/* a short list with variety: at most two on the same root */
+function shortList(L,n){const c={},out=[];L.forEach(z=>{if(out.length<n&&(c[z.o]=(c[z.o]||0)+1)<=2)out.push(z)});return out}
+/* write a whole version: work backward from the last bar, so every chord knows where it is going, then keep the best of many tries */
+function suggest(s,base,level,avoid){let best=null;for(let k=0;k<60;k++){const R=base.slice();let sc=0;
+  for(let i=R.length-1;i>=0;i--){const L=options(s,i,i?base[i-1]:null,R[i+1]||null,level).filter(z=>i<R.length-1||z.o===0||level>=3&&k%5===0);if(!L.length)continue;
+   const z=L.map(z=>({z,w:z.v+Math.random()*3})).sort((a,b)=>b.w-a.w)[0].z;R[i]=z.x}
+  R.forEach((x,i)=>{const q=ch(x);if(i<R.length-1){const n=ch(R[i+1]);sc+=flow(q.o,n.o);if(R[i+1]===x)sc-=3;else if(n.o===q.o)sc-=1}});
+  const out=R.filter(x=>crKind(s,x).lv>=2).length/R.length,want=level===1?0:0.4;sc-=Math.abs(out-want)*8;{const f=ch(R[0]).o;sc+=f===0?1.5:f===9||f===ch(base[0]).o?0:-6}if(ch(R[R.length-1]).o===0)sc+=2;
+  if(avoid.includes(R.join()))sc-=50;if(!best||sc>best.sc)best={sc,R}}
+ return best.R}
+function crKind(s,x,next){const q=ch(x);let f=null;POOL[s.min?'min':'maj'].forEach(([o,ids,lv,kind,to])=>{if(o===q.o&&ids.split(' ').includes(q.id)){const fits=!to||next&&to.includes(ch(next).o);if(!f||(fits&&!f.fits))f={lv,kind,fits,to}}});return f||{lv:0,kind:'plain',fits:true}}
+/* why this chord works here, in a few words */
+function crWhy(s,bar,x,next,key){const k=crKind(s,x,next),m=mainNote(s.bars[bar]),r=roleOf(m,x),a=ADJ[ch(x).id]||'',lead=next&&['pull','dom','pass','back','alt','swap'].includes(k.kind)&&k.fits;
+ return{role:r?`${melName(m,key)} is the ${tn(r)}`:`${melName(m,key)} rubs`,adj:a,tag:k.kind==='plain'?'':k.kind==='bor'?KIND.bor+(s.min?'major':'minor'):lead?(k.kind==='pull'?'pulls into':KIND[k.kind])+' '+crName(next,key):['home','rel','end'].includes(k.kind)?KIND[k.kind]:''}}
+
+/* ---- on the keys: root in the bass, three or four notes under the melody, moving as little as possible ---- */
+const crTop=(s,key)=>{let b=60+key;return b<65?b+12:b};
+function crVoice(s,R,key){const base=crTop(s,key);let prev=null,bass=null;
+ return R.map((x,i)=>{if(!x)return null;const q=ch(x),c=crC(x,key),p=pc(key+q.o),mel=s.bars[i].filter(n=>n.o!=null).map(n=>base+n.o),top=Math.min(...mel)-1;
+  const Bs=[];for(let m=38;m<=51;m++)if(pc(m)===p)Bs.push(m);const bs=Bs.sort((a,b)=>Math.abs(a-(bass==null?46:bass))-Math.abs(b-(bass==null?46:bass)))[0];
+  let up=c.f.filter(t=>t!=='1'&&!(t==='5'&&c.f.length>4));if(c.f.length===3)up=c.f.slice();if(['7s11','maj7s11','13','maj13'].includes(c.id))up=up.filter(t=>t!=='9'&&!(c.id==='7s11'&&t==='13'));
+  let best=null;const H=[];const go=(k)=>{if(k===up.length){const a=H.slice().sort((a,b)=>a.m-b.m),ms=a.map(z=>z.m);if(ms[ms.length-1]-ms[0]>14)return;let v=0;
+    for(let j=1;j<ms.length;j++){const d=ms[j]-ms[j-1];if(d===1)v+=j===ms.length-1?5:2.5;if(d<3&&ms[j]<55)v+=3;if(d>7)v+=2}
+    v+=Math.abs(avg(ms)-58)*0.35;ms.forEach(m=>{if(m>top)v+=3+(m-top)*0.6;if(m-bs<4)v+=4;if(mel.includes(m+1))v+=4});
+    if(prev)v+=ms.reduce((s,m)=>s+Math.min(...prev.map(z=>Math.abs(z-m))),0)*0.7;if(!best||v<best.v)best={v,a};return}
+   for(let m=50;m<=Math.max(top,64);m++)if(pc(m)===pc(p+TONE[up[k]])&&!H.some(z=>z.m===m)&&m>bs){H.push({m,t:up[k],h:'R',nm:toneName(p,c,up[k])});go(k+1);H.pop()}};go(0);
+  prev=best.a.map(z=>z.m);bass=bs;return[{m:bs,t:'1',h:'L',nm:c.rn}].concat(best.a)})}
+/* play from bar a to bar b; chords can be left out */
+function crPlay(s,R,key,a,b,on,done){audio.stopAll();const bus=audio.bus(),bt=60/s.bpm,base=crTop(s,key),V=crVoice(s,R,key);let t=audio.now()+0.12;
+ const line=(N,t)=>N.forEach(n=>{if(n.o!=null)audio.piano(base+n.o,t,n.d*bt*0.98,0.95,bus);t+=n.d*bt});
+ if(a===0&&s.pk.length){line(s.pk,t);t+=s.pk.reduce((x,n)=>x+n.d,0)*bt}
+ for(let i=a;i<=b;i++){const L=s.b*bt*(i===b?1.5:1);if(V[i])V[i].forEach((n,j)=>audio.piano(n.m,t+j*0.01,L*0.97,n.h==='L'?0.62:0.42,bus));line(s.bars[i],t);audio.later(()=>on(i),t);t+=s.b*bt}
+ audio.later(()=>{on(-1);done&&done()},t+s.b*bt*0.5)}
+
+/* ================= CREATE: THE PAGES ================= */
+function CR(){const c=store.cr=store.cr||{};c.s=c.s||{};if(!SONGS.some(s=>s.id===c.song))c.song='four';c.rl=c.rl>=1&&c.rl<=4?c.rl:1;return c}
+function crSong(id){const s=song(id),c=CR(),x=c.s[s.id]=c.s[s.id]||{},n=s.bars.length,good=(a,part)=>Array.isArray(a)&&a.length===n&&a.every(z=>part&&z==null||okChord(z));
+ if(!(x.key>=0&&x.key<=11))x.key=s.key;if(!good(x.h,true)){x.h=s.R.map((r,i)=>s.g===0&&i===0?r:null)}if(!good(x.o))x.o=null;if(!good(x.r))x.r=null;x.v=(Array.isArray(x.v)?x.v:[]).filter(a=>good(a));return x}
+class CreatePage{
+ constructor(el,tab){this.el=el;this.tab=tab;this.sel=tab==='harm'?1:0;this.msg='';this.more=false;const s=song(CR().song),x=crSong(s.id);if(tab==='harm'){const i=x.h.findIndex(h=>!h);this.sel=i<0?0:i}else this.open();this.render()}
+ get s(){return song(CR().song)} get x(){return crSong(CR().song)}
+ destroy(){audio.stopAll();clearTimeout(this.tm);Kbd.clear()} onSung(){}
+ replay(){this.play()} spaceKey(){this.play()}
+ /* start from the player's own chords if every bar has one, otherwise from the common version */
+ open(){const x=this.x;const own=x.h.every(Boolean)?x.h.slice():null;const from=own||this.s.R.slice();if(!x.r||!x.o){x.o=from;x.r=from.slice();save()}}
+ now(i){this.at=i;this.el.querySelectorAll('.cbar').forEach((b,k)=>b.classList.toggle('now',k===i));const p=$('crPlay');if(p&&i<0)p.textContent=this.tab==='harm'?'▶ Play it':'▶ Play mine'}
+ run(R,a=0,b=this.s.bars.length-1){crPlay(this.s,R,this.x.key,a,b,i=>this.now(i))}
+ play(){const l=this.tab==='harm'?this.x.h:this.x.r;this.run(l);}
+ /* hear a new chord where it lives: this bar, going into the next one */
+ try(R,i){const n=this.s.bars.length;i===n-1?this.run(R,Math.max(0,i-1),i):this.run(R,i,i+1)}
+ set(i,x,byHand){const R=this.tab==='harm'?this.x.h:this.x.r;R[i]=x;save();this.msg='';if(!byHand)this.try(R,i);else audio.stopAll()}
+ pick(id){audio.stopAll();CR().song=id;save();this.msg='';this.more=false;const x=this.x;if(this.tab==='harm'){const i=x.h.findIndex(h=>!h);this.sel=i<0?0:i}else{this.open();this.sel=0}this.render()}
+ say(i,k){const s=this.s,x=k,key=this.x.key,B=s.bars[i].filter(n=>n.o!=null),nm=crName(x,key),sh=share(s.bars[i],x),m=mainNote(s.bars[i]),r=roleOf(m,x),out=[...new Set(B.filter(n=>!roleOf(n,x)).map(n=>melName(n,key)))],inn=[...new Set(B.filter(n=>roleOf(n,x)).map(n=>melName(n,key)))];
+  const list=a=>a.length>1?a.slice(0,-1).join(', ')+' and '+a[a.length-1]:a[0];
+  if(!out.length)return`<span class="ok">✓ ${inn.length===1?`${inn[0]} is the ${tn(r)} of ${nm}, so it sits inside the chord.`:`${list(inn)} are all in ${nm}.`}</span>`;
+  if(sh>=0.6&&r)return`<span class="ok">✓ ${list(inn)} ${inn.length>1?'are':'is'} in ${nm}.</span> ${list(out)} just ${out.length>1?'pass':'passes'} through.`;
+  return`<span class="wa">${list(out)} ${out.length>1?'aren\'t':'isn\'t'} in ${nm}, so ${out.length>1?'they rub':'it rubs'} a little.</span> Do you like it, or does another chord settle better?`}
+ bars(R){const s=this.s,key=this.x.key;return`<div class="cbars">${s.bars.map((b,i)=>`<button class="btn cbar ${i===this.sel?'csel':''} ${i===this.at?'now':''}" data-b="${i}" aria-pressed="${i===this.sel}" aria-label="Bar ${i+1}, melody ${b.filter(n=>n.o!=null).map(n=>melName(n,key)).join(' ')}, chord ${R[i]?crName(R[i],key):'not chosen'}"><small>${b.filter(n=>n.o!=null).map(n=>melName(n,key)).join(' ')}</small><b>${R[i]?crName(R[i],key):'?'}</b></button>`).join('')}</div>`}
+ top(){const s=this.s,x=this.x;return`<div class="row ctabs"><button class="btn small ${this.tab==='harm'?'csel':''}" data-go="harm">Harmonize</button><button class="btn small ${this.tab==='harm'?'':'csel'}" data-go="reharm">Reharmonize</button></div>
+  <div class="row crsel" style="margin-top:12px"><label class="small muted"><span>Melody </span><select id="crSong" aria-label="Melody">${CRG.map((g,i)=>`<optgroup label="${g[0]}">${SONGS.filter(z=>z.g===i).map(z=>`<option value="${z.id}" ${z===s?'selected':''}>${z.name}${(CR().s[z.id]||{}).done?' ✓':''}</option>`).join('')}</optgroup>`).join('')}</select></label>
+  <label class="small muted"><span>Key </span><select id="crKey" aria-label="Key">${KEYN.map((n,i)=>`<option value="${i}" ${i===x.key?'selected':''}>${n}${s.min?' minor':''}</option>`).join('')}</select></label></div>`}
+ render(){const keep=document.activeElement&&this.el.contains(document.activeElement)&&document.activeElement.dataset,fk=keep&&Object.keys(keep)[0],fv=fk&&keep[fk],fid=document.activeElement&&document.activeElement.id;
+  const s=this.s,x=this.x,key=x.key,m=$('main').scrollTop;setKey(key,KEYN[key]+(s.min?' minor':''));this.tab==='harm'?this.harm():this.reharm();
+  const q=(a,f)=>this.el.querySelectorAll(a).forEach(b=>b.onclick=()=>f(b));
+  q('[data-go]',b=>go(b.dataset.go));$('crSong').onchange=e=>this.pick(e.target.value);$('crKey').onchange=e=>{audio.stopAll();x.key=+e.target.value;save();this.render()};
+  q('[data-b]',b=>{this.sel=+b.dataset.b;this.msg='';this.more=false;const R=this.tab==='harm'?x.h:x.r;this.run(R,this.sel,this.sel);this.render()});
+  $('crPlay').onclick=()=>this.play();$('main').scrollTop=m;
+  if(!fid&&fk){const e=[...this.el.querySelectorAll('[data-'+fk+']')].find(e=>e.dataset[fk]===fv);if(e)e.focus({preventScroll:true})}else if(fid&&$(fid)&&this.el.contains($(fid)))$(fid).focus({preventScroll:true});
+  this.dots()}
+ /* on a computer, green dots show where to play the chosen chord */
+ dots(){Kbd.clear();if(isPhone()||G())return;const R=this.tab==='harm'?this.x.h:this.x.r;if(!R[this.sel])return;Kbd.mark(crVoice(this.s,R,this.x.key)[this.sel].map(n=>n.m))}
+ harm(){const s=this.s,x=this.x,key=x.key,full=x.h.every(Boolean),i=this.sel;
+  if(full&&!x.done&&x.h.every((h,j)=>share(s.bars[j],h)>=0.6)){x.done=1;save()}
+  const fin=full?(()=>{const bad=x.h.map((h,j)=>share(s.bars[j],h)<0.6?j+1:0).filter(Boolean),end=ch(x.h[x.h.length-1]).o===0;return`<div class="feedback show ${bad.length?'':'good'}"><b>${bad.length?`You've filled every bar. ${bad.length>1?'Bars':'Bar'} ${bad.join(', ')} still ${bad.length>1?'rub':'rubs'}.`:'Every bar supports the melody.'}</b> ${end?'It ends on home, so it sounds finished.':'It doesn\'t end on home, so it sounds like more is coming.'}<div class="row" style="margin-top:10px"><button class="btn small" id="crRef">▶ A common version</button><button class="btn small primary" id="crGo">Reharmonize this →</button></div></div>`})():'';
+  this.el.innerHTML=`<div class="card">${this.top()}<h2 style="margin-top:16px">Find the chords</h2><p class="muted">Listen to the melody. Tap a bar, then choose the chord that belongs under it.</p>
+   ${this.bars(x.h)}<div class="row chs">${CHOICES(s).map(n=>{const k=NUM[n].join(':');return`<button class="btn ${x.h[i]===k?'csel':''}" aria-pressed="${x.h[i]===k}" data-h="${k}"><small>${n.replace('b','♭')}</small> ${crName(k,key)}</button>`}).join('')}</div>
+   <div class="say" aria-live="polite">${x.h[i]?this.say(i,x.h[i]):`<span class="muted">Which chord fits bar ${i+1}?</span>`}${this.msg?`<br>${this.msg}`:''}</div>${fin}
+   <div class="row cact"><button class="btn primary" id="crPlay">▶ Play it</button><button class="btn" id="crMel">Melody only</button>${x.h.some((h,j)=>h&&(j||s.g))?'<button class="btn" id="crClr">Start over</button>':''}</div></div>${this.tip()}`;
+  $('crMel').onclick=()=>this.run(s.bars.map(()=>null));
+  if($('crClr'))$('crClr').onclick=()=>{audio.stopAll();x.h=null;crSong(s.id);save();this.sel=s.g?0:1;this.msg='';this.render()};
+  if($('crRef'))$('crRef').onclick=()=>{this.msg='A common version: '+s.R.map(r=>crName(r,key)).join(' – ')+'. Yours can differ and still be good.';this.render();this.run(s.R)};
+  if($('crGo'))$('crGo').onclick=()=>{x.o=x.h.slice();x.r=x.h.slice();save();go('reharm')};
+  this.el.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{this.set(i,b.dataset.h);this.render()})}
+ reharm(){const s=this.s,x=this.x,key=x.key,i=this.sel,lv=CR().rl,R=x.r,L=options(s,i,R[i-1]||null,R[i+1]||null,lv);
+  let list=(this.more?L:shortList(L,6)).map(z=>z.x);[R[i],x.o[i]].forEach(z=>{if(!list.includes(z))list.unshift(z)});
+  const sv=x.v.some(v=>v.join()===R.join()),ns=crVoice(s,R,key)[i],same=R.join()===x.o.join();
+  this.el.innerHTML=`<div class="card">${this.top()}<h2 style="margin-top:16px">Same melody, new colors</h2><p class="muted">Tap a bar and try different chords under it. The melody never changes.</p>
+   ${this.bars(R)}<div class="row cact"><button class="btn primary" id="crPlay">▶ Play mine</button><button class="btn" id="crOrig">Original</button><button class="btn" id="crSug">✨ Suggest one</button><button class="btn" id="crSave" ${sv||same?'disabled':''}>${sv?'♥ Saved':'♡ Save'}</button>${same?'':'<button class="btn" id="crBack">Start over</button>'}</div>
+   <div class="say" aria-live="polite">${this.msg}</div>
+   <div class="row" id="crLv">${RLEV.map((l,j)=>`<button class="btn small ${lv===j+1?'csel':''}" aria-pressed="${lv===j+1}" data-l="${j+1}">${l[0]}</button>`).join('')}</div><p class="small muted" style="margin:6px 0 12px">${RLEV[lv-1][1]}</p>
+   <div class="small muted">Chords that can carry bar ${i+1}:</div>
+   <div class="copts">${list.map(z=>{const w=crWhy(s,i,z,R[i+1],key);return`<button class="btn ${z===R[i]?'csel':''}" aria-pressed="${z===R[i]}" data-r="${z}"><b>${crName(z,key)}</b><small>${[w.adj,w.role].filter(Boolean).join(', ')}</small>${z===x.o[i]?'<small class="tg">your starting chord</small>':w.tag?`<small class="tg">${w.tag}</small>`:''}</button>`}).join('')}</div>
+   ${L.length>list.length||this.more?`<button class="btn small" id="crMore">${this.more?'Show fewer':'Show all '+L.length}</button>`:''}
+   <p class="small muted" style="margin:10px 0 0">To play <b>${crName(R[i],key)}</b>: ${ns.map(n=>n.nm).join(' · ')}, low to high.</p>
+   ${x.v.length?`<h3 style="margin-top:18px">Saved versions</h3>${x.v.map((v,j)=>`<div class="cver"><button class="btn small" data-v="${j}">▶ ${v.map(z=>crName(z,key)).join(' – ')}</button><button class="btn small" data-d="${j}" aria-label="Delete this version">×</button></div>`).join('')}`:''}</div>${this.tip()}`;
+  const q=(a,f)=>this.el.querySelectorAll(a).forEach(b=>b.onclick=()=>f(b));
+  q('[data-l]',b=>{CR().rl=+b.dataset.l;this.more=false;save();this.render()});q('[data-r]',b=>{this.set(i,b.dataset.r);this.render()});
+  q('[data-v]',b=>{x.r=x.v[+b.dataset.v].slice();this.msg='';save();this.render();this.play()});q('[data-d]',b=>{const j=+b.dataset.d,old=x.v.splice(j,1)[0];save();this.msg='Deleted. <button class="btn small" id="crUndo">Undo</button>';this.render();$('crUndo').onclick=()=>{x.v.splice(j,0,old);save();this.msg='';this.render()}});
+  if($('crMore'))$('crMore').onclick=()=>{this.more=!this.more;this.render()};
+  $('crOrig').onclick=()=>this.run(x.o);if($('crBack'))$('crBack').onclick=()=>{audio.stopAll();x.r=x.o.slice();this.msg='';save();this.render()};
+  $('crSave').onclick=()=>{x.v.push(x.r.slice());if(x.v.length>12)x.v.shift();save();this.msg='Saved. Change some chords and compare.';this.render()};
+  $('crSug').onclick=()=>{x.r=suggest(s,x.o,lv,[x.r.join(),x.o.join()].concat(x.v.map(v=>v.join())));save();this.msg='Here\'s one idea. Change any bar you don\'t like.';this.render();this.play()}}
+ tip(){return`<div class="card"><h3>How to practice this</h3><p class="muted">${this.tab==='harm'?'Hum the melody and let your voice slide down to the lowest note that feels right under it. That\'s often the chord\'s root. Then check it. There can be more than one good answer.':'Change one bar at a time, then play the whole line. Listen to how the bass moves. If a chord sounds wrong alone but right on the way to the next one, it\'s doing its job.'}${G()?' When you like it, find the chords on your guitar.':` You can also play a chord ${isPhone()?'on the keys below':'on your piano'}, and the app puts it in the chosen bar.`}</p></div>`}
+ /* a chord played on the piano goes into the chosen bar */
+ onNote(e){if(e.src==='mic')return;clearTimeout(this.tm);this.tm=setTimeout(()=>{const h=[...Input.held];if(h.length<3)return;const key=this.x.key;let k=null;
+   if(this.tab==='harm'){const S=[...new Set(h.map(pc))].sort().join();k=CHOICES(this.s).map(n=>NUM[n].join(':')).find(z=>{const q=ch(z);return q.c.f.map(t=>pc(key+q.o+TONE[t])).sort().join()===S})}
+   else{const q=heardType(new Set(h),[]);if(q)k=pc(q.p-key)+':'+q.c.id}
+   if(!k){this.msg=this.tab==='harm'?'That isn\'t one of the chords for this melody.':'I don\'t recognize that chord. Play it with its root at the bottom.';this.render();return}
+   const i=this.sel;this.set(i,k,true);if(this.tab!=='harm')this.msg=this.say(i,k);this.render()},300)}
+}
+
 /* ================= VIEWS ================= */
 const App={view:null,trainer:null,unsubs:[]};
 function go(view,arg){
@@ -1680,6 +1887,7 @@ function go(view,arg){
  else if(view==='session'){const s=new Session(S.sessionMin);App.trainer=new Trainer(main,HOME,s);s.next()}
  else if(view==='chords'||(view==='myc'&&!learning().length)){App.trainer=new ChordsPage(main);if(view==='myc')toast('Mark a chord as learning first, then it shows up here')}
  else if(view==='moves')App.trainer=new MovesPage(main,arg);
+ else if(view==='harm'||view==='reharm')App.trainer=new CreatePage(main,view);
  else if(view==='tech')App.trainer=new TechTrainer(main,TS().area);
  else if(view==='warmup')App.trainer=new TechTrainer(main,null,new Warmup(S.techMin));
  else{const m=allMods().find(x=>x.id===view);App.trainer=new Trainer(main,m);App.trainer.newItem()}
@@ -1693,6 +1901,7 @@ function renderToday(main){
   <div class="grid">${playList().map((m,i)=>{const a=Stats.acc(m.id);return`<div class="tile"><div class="eyebrow">${i+1} · ${lvlName(m)}</div><h3 style="margin:0">${m.title}</h3>
    <div class="muted small">${m.levels[Stats.level(m.id)-1]}</div><div class="bar"><i style="width:${a==null?0:Math.round(a*100)}%"></i></div>
    <div class="row"><span class="muted small">${a==null?'Not started':Math.round(a*100)+'% recent'}${isCustom(m)?' · Custom on':''}</span><span class="spacer"></span><button class="btn small" onclick="go('${m.id}')">Train</button></div></div>`}).join('')}</div>
+  <div class="card"><h3>Create</h3><p class="muted">Put chords under a melody, then find richer ones that say more. There's no score here.</p><div class="row"><button class="btn small" onclick="go('harm')">Harmonize</button><button class="btn small" onclick="go('reharm')">Reharmonize</button></div></div>
   <div class="card"><h3>The method</h3><ol class="muted">
    <li><b>Home first.</b> Everything you hear is heard relative to home. Find it before anything else.</li>
    <li><b>Sing before you play.</b> Your voice links your head to your hands. Hum quietly if you have to, but use your voice.</li>
@@ -1710,7 +1919,7 @@ function renderProgress(main){
   ${G()?'':techProgress()}
   <div class="card"><h3>Recent ear sessions</h3>${ses.length?`<table><tr><th>Date</th><th>Minutes</th><th>Score</th></tr>${ses.map(s=>`<tr><td>${new Date(s.d).toLocaleString()}</td><td>${s.min}</td><td>${s.c}/${s.n}</td></tr>`).join('')}</table>`:'<p class="muted">No sessions yet.</p>'}</div>
   ${backupCard()}<div class="card"><h3>Reset</h3><p class="muted small">This clears piano and guitar progress in this browser.</p><button class="btn small" id="resetAll">Reset all progress</button></div>`;
- $('resetAll').onclick=()=>{if(confirm('Reset all levels, tempos, chords and history?')){store.m={};store.sessions=[];store.tech={};store.ch={};store.mv={};store.g={};save();renderProgress(main)}};wireBackup(main);
+ $('resetAll').onclick=()=>{if(confirm('Reset all levels, tempos, chords, saved versions and history?')){store.m={};store.sessions=[];store.tech={};store.ch={};store.mv={};store.g={};store.cr={};save();renderProgress(main)}};wireBackup(main);
 }
 function renderSetup(main){
  main.innerHTML=`<div class="card"><h2>Setup &amp; piano check</h2>
