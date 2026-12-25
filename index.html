@@ -1925,7 +1925,7 @@ function evenPlaces(s,first,every){const N=notesOf(s);if(!N.length)return[first]
 /* put the chords in new places. from[j] is the old chord that goes to place j, or null for a new one; without it they keep their order. */
 function setPlaces(id,at,from,edit){const x=crSong(id),was=song(id).R.join(),plain=!x.r||x.r.join()===was&&(!x.o||x.o.join()===was);if(edit)edit(x);if(at)x.at=at;else delete x.at;
  const R=song(id).R,old=n=>from?from[n]:n,mv=a=>R.map((r,j)=>{const k=old(j);return k!=null&&a[k]||null}),full=a=>mv(a).map((c,j)=>c||R[j]);
- if(x.h)x.h=mv(x.h);['o','r'].forEach(f=>{if(x[f])x[f]=plain?R.slice():full(x[f])});x.v=(x.v||[]).map(full);delete x.done}
+ if(x.h)x.h=mv(x.h);['o','r'].forEach(f=>{if(x[f])x[f]=plain?R.slice():full(x[f])});delete x.done}
 /* after a melody is edited, the chords stay on the notes they were on */
 const rawNotes=(n,sh)=>{let p=0;const out=[];n.forEach(x=>{if(x[0]!=null)out.push({p,d:x[1],m:x[0]-sh});p+=x[1]});return out};
 function followNotes(a,b,at,every){const n=a.length,m=b.length;let i=0,j=0;if(n!==m){while(i<Math.min(n,m)&&a[i].m===b[i].m)i++;while(j<Math.min(n,m)-i&&a[n-1-j].m===b[m-1-j].m)j++}
@@ -1933,6 +1933,18 @@ function followNotes(a,b,at,every){const n=a.length,m=b.length;let i=0,j=0;if(n!
  at.forEach((q,c)=>{let k=0;a.forEach((z,y)=>{if(z.p<=q+0.01)k=y});const y=to(k),off=q-a[k].p;if(y==null||!b[y])return;const p=Math.max(0,b[y].p+(Math.abs(off)<0.01?0:off<0?off:Math.min(off,b[y].d)));if(!out.length||p>out[out.length-1]+0.01){out.push(p);from.push(c)}});
  if(out.length&&m>n&&!j){const end=b[m-1].p+b[m-1].d;while(out.length<MAXPLACE&&out[out.length-1]+every<end-0.4){out.push(out[out.length-1]+every);from.push(null)}}
  return out.length?{at:out,from}:null}
+/* ---- saved versions: each one owns its chords and the places they land on, in beats from the start of the melody ---- */
+const okVer=v=>!!v&&typeof v==='object'&&Array.isArray(v.c)&&v.c.length>0&&v.c.length<=MAXPLACE*2&&v.c.every(okChord)&&Array.isArray(v.p)&&v.p.length===v.c.length&&v.p.every((p,i)=>typeof p==='number'&&p>=0&&(!i||p>v.p[i-1]+0.001));
+const plainPlaces=id=>{const r=allSongs().find(z=>z.id===id);return r.bars.map((b,i)=>lenOf(r.pk)+i*r.b)};
+const samePlaces=(a,b)=>a.length===b.length&&a.every((p,i)=>near(p,b[i]));
+/* a version as it fits the melody now: a chord past the end of a shortened melody has nothing to land on */
+function fitVer(s,v){const end=lenOf(lineOf(s)),K=v.p.map((p,i)=>i).filter(i=>v.p[i]<end-0.01),f=a=>Array.isArray(a)&&a.length===v.c.length?K.map(i=>a[i]):null;return{c:f(v.c),o:v.o&&v.o.every(okChord)&&f(v.o)||f(v.c),h:f(v.h),p:f(v.p)}}
+const isVer=(s,v,R)=>{const f=fitVer(s,v);return f.c.join()===R.join()&&samePlaces(f.p,placesOf(s))};
+/* the first kind of saved version had no places of its own: it gets the ones it is played with now */
+function moveVers(id,s,x){x.sv=(Array.isArray(x.sv)?x.sv:[]).filter(okVer);const V=Array.isArray(x.v)?x.v:[];if(!V.length)return;const P=placesOf(s),Q=plainPlaces(id);
+ V.forEach(c=>{if(!Array.isArray(c)||!c.every(okChord))return;const p=c.length===P.length?P:c.length===Q.length?Q:null;if(!p)return;const v={c,p:p.slice(),b:s.b};if(p===P&&Array.isArray(x.o)&&x.o.length===c.length&&x.o.every(okChord))v.o=x.o.slice();x.sv.push(v)});x.v=[]}
+/* the melody itself was edited: every version stays on its own notes */
+function followVers(x,a,b){x.sv.forEach(v=>{const f=followNotes(a,b,v.p,v.ev||v.b||4);if(!f)return;const K=f.from.map((k,j)=>j).filter(j=>f.from[j]!=null);if(!K.length)return;const mv=z=>Array.isArray(z)&&z.length===v.c.length?K.map(j=>z[f.from[j]]):undefined,n={c:mv(v.c),o:mv(v.o),h:mv(v.h),p:K.map(j=>f.at[j])};Object.assign(v,n)})}
 /* a first guess at the count: strong beats tend to be long notes and notes that sit in simple chords */
 function guessPlaces(s){const N=notesOf(s);if(N.length<5)return null;const mean=avg(N.map(n=>n.d));let best=null;
  for(const every of[2,3,4])for(const f of N){if(f.p>=every-0.01||f.p>4)break;const at=evenPlaces(s,f.p,every);if(at.length<2)continue;const o={...s};cutAt(o,s,at);
@@ -2097,7 +2109,7 @@ class MelodyPage{
    if(!x)put();else{const s0=song(id),same=old.b===u.b&&old.pk===u.pk,f=same&&s0.at?followNotes(rawNotes(old.n,0),rawNotes(u.n,sh),s0.at,x.ev||u.b):null,top=crTop(s0,x.key);
     setPlaces(id,f&&f.at,f&&f.from,x=>{put();
      /* if only the name of home moved, keep the chords that were chosen sounding the same */
-     const k=pc(old.key+sh-u.key),mv=a=>Array.isArray(a)?a.map(z=>okChord(z)?pc(ch(z).o+k)+':'+ch(z).id:z):a;if(k){['h','o','r'].forEach(f=>x[f]=mv(x[f]));x.v=(x.v||[]).map(mv)}
+     const k=pc(old.key+sh-u.key),mv=a=>Array.isArray(a)?a.map(z=>okChord(z)?pc(ch(z).o+k)+':'+ch(z).id:z):a;followVers(x,rawNotes(old.n,0),rawNotes(u.n,sh));if(k){['h','o','r'].forEach(f=>x[f]=mv(x[f]));x.sv.forEach(v=>['h','o','c'].forEach(f=>{if(v[f])v[f]=mv(v[f])}))}
      if(k||sh){if(sh){const t=top+sh;let h=crTop({},u.key);while(h-t>6)h-=12;while(t-h>6)h+=12;Object.assign(x,at(h))}else x.key=u.key;if(!x.oc)delete x.oc}
      if(!f)delete x.ev});if(!f&&known&&!same)along();if(!!old.min!==!!u.min)c.s[id].h=null}}
   else{c.mine.push(u);if(sh){const m=crTop({},u.key),h=mkSong(u).px?mkSong(u).px.home:m;c.s[id]={...at(h)};if(!c.s[id].oc)delete c.s[id].oc}
@@ -2145,7 +2157,7 @@ class MelodyPage{
 /* ================= CREATE: THE PAGES ================= */
 function CR(){const c=store.cr=store.cr||{};c.s=c.s||{};if(!allSongs().some(s=>s.id===c.song))c.song='four';c.rl=c.rl>=1&&c.rl<=4?c.rl:1;return c}
 function crSong(id){const s=song(id),c=CR(),x=c.s[s.id]=c.s[s.id]||{},n=s.bars.length,good=(a,part)=>Array.isArray(a)&&a.length===n&&a.every(z=>part&&z==null||okChord(z));
- if(!(x.key>=0&&x.key<=11))x.key=s.key;if(!good(x.h,true)){x.h=s.R.map((r,i)=>s.g===0&&i===0?r:null)}if(!good(x.o))x.o=null;if(!good(x.r))x.r=null;x.v=(Array.isArray(x.v)?x.v:[]).filter(a=>good(a));return x}
+ if(!(x.key>=0&&x.key<=11))x.key=s.key;if(!good(x.h,true)){x.h=s.R.map((r,i)=>s.g===0&&i===0?r:null)}if(!good(x.o))x.o=null;if(!good(x.r))x.r=null;moveVers(s.id,s,x);return x}
 class CreatePage{
  constructor(el,tab){this.el=el;this.tab=tab;this.sel=0;this.msg='';this.more=false;const s=song(CR().song),x=crSong(s.id);if(tab==='harm'){const i=x.h.findIndex(h=>!h);this.sel=i<0?0:i}else this.open();this.render()}
  get s(){return song(CR().song)} get x(){return crSong(CR().song)}
@@ -2158,6 +2170,10 @@ class CreatePage{
  play(){const l=this.tab==='harm'?this.x.h:this.x.r;this.run(l);}
  /* hear a new chord where it lives: this bar, going into the next one */
  try(R,i){const n=this.s.bars.length;i===n-1?this.run(R,Math.max(0,i-1),i):this.run(R,i,i+1)}
+ /* open a saved version, together with the places its chords land on */
+ openVer(v){const s=this.s,f=fitVer(s,v),x=this.x;audio.stopAll();this.msg='';if(!f.p.length)return;if(!samePlaces(f.p,placesOf(s))){this.snap();const P=placesOf(s),h=x.h;if(samePlaces(f.p,plainPlaces(s.id)))delete x.at;else x.at=f.p.slice();if(v.ev)x.ev=v.ev;else delete x.ev;x.h=f.h||f.p.map(p=>{const i=P.findIndex(q=>near(p,q));return i<0?null:h[i]});x.o=f.o.slice();this.sel=Math.min(this.sel,f.p.length-1);this.spot=null;this.pmsg='';this.more=false;
+   this.msg='The chords land where they did when you saved this. <button class="btn small" id="crVu">Undo</button>'}
+  x.r=f.c.slice();save();this.render();this.play()}
  set(i,x,byHand){const R=this.tab==='harm'?this.x.h:this.x.r;R[i]=x;save();this.msg='';if(!byHand)this.try(R,i);else audio.stopAll()}
  pick(id){audio.stopAll();CR().song=id;save();this.msg='';this.more=false;const x=this.x;if(this.tab==='harm'){const i=x.h.findIndex(h=>!h);this.sel=i<0?0:i}else{this.open();this.sel=0}this.render()}
  say(i,k){const s=this.s,x=k,key=this.x.key,B=s.bars[i].filter(n=>n.o!=null),nm=crName(x,key),sh=share(s.bars[i],x),m=mainNote(s.bars[i]),r=roleOf(m,x),out=[...new Set(B.filter(n=>!roleOf(n,x)).map(n=>melName(n,key)))],inn=[...new Set(B.filter(n=>roleOf(n,x)).map(n=>melName(n,key)))];
@@ -2173,7 +2189,7 @@ class CreatePage{
  pitchRow(){return`<div class="row cpitch" role="group" aria-label="Pitch"><span class="small muted">Pitch</span><button class="btn small" data-t="-12" aria-label="Down an octave">▼ Octave</button><button class="btn small" data-t="-1" aria-label="Down a half step">▼</button><button class="btn small" data-t="1" aria-label="Up a half step">▲</button><button class="btn small" data-t="12" aria-label="Up an octave">▲ Octave</button></div>${this.pm?`<p class="small wa">${this.pm}</p>`:''}`}
  /* ---- which note each chord lands on ---- */
  snap(){const s=this.s,u=CR().mine&&CR().mine.find(m=>m.id===s.id);this.was=(this.was||[]).filter(w=>w.id===s.id);this.was.push({id:s.id,x:JSON.stringify(this.x),b:u&&u.b,pk:u&&u.pk});if(this.was.length>40)this.was.shift()}
- back(){const w=(this.was||[]).filter(w=>w.id===this.s.id).pop();if(!w)return;audio.stopAll();this.was.pop();const c=CR(),u=c.mine&&c.mine.find(m=>m.id===w.id),k=c.s[w.id],o=JSON.parse(w.x);if(u){u.b=w.b;u.pk=w.pk}/* key and octave are changed elsewhere, so they stay */c.s[w.id]={...o,key:k.key,oc:k.oc};if(k.oc==null)delete c.s[w.id].oc;save();this.pmsg='';this.sel=Math.min(this.sel,this.s.bars.length-1);this.render()}
+ back(){const w=(this.was||[]).filter(w=>w.id===this.s.id).pop();if(!w)return;audio.stopAll();this.was.pop();const c=CR(),u=c.mine&&c.mine.find(m=>m.id===w.id),k=c.s[w.id],o=JSON.parse(w.x);if(u){u.b=w.b;u.pk=w.pk}/* key and octave are changed elsewhere, so they stay */c.s[w.id]={...o,key:k.key,oc:k.oc,/* saved versions are never undone from here */v:[],sv:k.sv};if(k.oc==null)delete c.s[w.id].oc;save();this.pmsg='';this.sel=Math.min(this.sel,this.s.bars.length-1);this.render()}
  /* first chord on this note, and the rest at even distances after it */
  even(p,every,at){const s=this.s,c=CR(),u=c.mine&&c.mine.find(m=>m.id===s.id);this.snap();at=at||evenPlaces(s,p,every);
   setPlaces(s.id,at,null,x=>{x.ev=every;if(u&&every<=4){u.b=every;if(at[0]<every&&Math.abs(at[0]*4-Math.round(at[0]*4))<1e-6)u.pk=at[0]}});this.moved(0)}
@@ -2228,9 +2244,9 @@ class CreatePage{
  reharm(){const s=this.s,x=this.x,key=x.key,i=this.sel,lv=CR().rl,R=x.r,L=options(s,i,R[i-1]||null,R[i+1]||null,lv);
   let list=(this.more?L:shortList(L,6)).map(z=>z.x);const bo=boldOptions(s,i,R[i-1]||null,R[i+1]||null,lv).map(z=>z.x).filter(z=>z!==x.o[i]),isB=z=>bo.includes(z),on=[R[i],x.o[i]].filter(z=>!(this.bold&&isB(z)));on.forEach(z=>{if(!list.includes(z))list.unshift(z)});const all=[...new Set(L.map(z=>z.x).concat(on))];
   const card=(z,b)=>{const w=crWhy(s,i,z,R[i+1],key),rb=b||isB(z)?rubText(s,i,z,key):'';return`<button class="btn ${z===R[i]?'csel':''} ${b?'bold':''}" aria-pressed="${z===R[i]}" data-r="${z}"><b>${crName(z,key)}</b><small>${(rb?[w.adj]:[w.adj,w.role]).filter(Boolean).join(', ')}</small>${rb?`<small class="rb">${rb}</small>`:''}${z===x.o[i]?'<small class="tg">your starting chord</small>':w.tag?`<small class="tg">${w.tag}</small>`:''}</button>`};
-  const sv=x.v.some(v=>v.join()===R.join()),ns=crVoice(s,R,key)[i],same=R.join()===x.o.join();
+  const sv=x.sv.some(v=>isVer(s,v,R)),ns=crVoice(s,R,key)[i],same=R.join()===x.o.join();
   this.el.innerHTML=`<div class="card">${this.top()}<h2 style="margin-top:16px">Same melody, new colors</h2><p class="muted">Tap a box and try different chords under it. The melody never changes.</p>
-   ${this.bars(R)}${this.landing(R)}<div class="row cact"><button class="btn primary" id="crPlay">▶ Play mine</button><button class="btn" id="crOrig">Original</button><button class="btn" id="crSug">✨ Suggest one</button><button class="btn" id="crSave" ${sv||same?'disabled':''}>${sv?'♥ Saved':'♡ Save'}</button>${same?'':'<button class="btn" id="crBack">Start over</button>'}</div>
+   ${this.bars(R)}${this.landing(R)}<div class="row cact"><button class="btn primary" id="crPlay">▶ Play mine</button><button class="btn" id="crOrig">Original</button><button class="btn" id="crSug">✨ Suggest one</button><button class="btn" id="crSave" ${sv||same&&!s.at?'disabled':''}>${sv?'♥ Saved':'♡ Save'}</button>${same?'':'<button class="btn" id="crBack">Start over</button>'}</div>
    <div class="say" aria-live="polite">${this.msg}</div>
    <div class="row" id="crLv">${RLEV.map((l,j)=>`<button class="btn small ${lv===j+1?'csel':''}" aria-pressed="${lv===j+1}" data-l="${j+1}">${l[0]}</button>`).join('')}</div><p class="small muted" style="margin:6px 0 12px">${RLEV[lv-1][1]}</p>
    <div class="small muted">Chords that can carry ${s.st?'box':'bar'} ${i+1}:</div>
@@ -2239,15 +2255,16 @@ class CreatePage{
    ${bo.length?`<div style="margin-top:10px"><button class="btn small ${this.bold?'csel':''}" id="crBold" aria-expanded="${!!this.bold}">🌶 ${this.bold?'Hide':'Show'} bolder chords</button></div>${this.bold?`<p class="small muted" style="margin:10px 0 0">These rub against the melody. Some players love that sound, so let your ear decide.</p><div class="copts" id="crBo">${bo.map(z=>card(z,true)).join('')}</div>`:''}`:'<p class="small muted" style="margin:8px 0 0">No bolder chords fit here.</p>'}
    <p class="small muted" style="margin:10px 0 0">To play <b>${crName(R[i],key)}</b>: ${ns.map(n=>n.nm).join(' · ')}, low to high.</p>
    ${same?'':'<div class="row" style="margin-top:12px"><button class="btn small" id="crFlow">Play over this in Flow →</button></div>'}
-   ${x.v.length?`<h3 style="margin-top:18px">Saved versions</h3>${x.v.map((v,j)=>`<div class="cver"><button class="btn small" data-v="${j}">▶ ${v.map(z=>crName(z,key)).join(' – ')}</button><button class="btn small" data-d="${j}" aria-label="Delete this version">×</button></div>`).join('')}`:''}</div>${this.tip()}`;
+   ${x.sv.length?`<h3 style="margin-top:18px">Saved versions</h3>${x.sv.map(v=>fitVer(s,v).c).map((v,j)=>`<div class="cver"><button class="btn small" data-v="${j}">▶ ${v.map(z=>crName(z,key)).join(' – ')}</button><button class="btn small" data-d="${j}" aria-label="Delete this version">×</button></div>`).join('')}`:''}</div>${this.tip()}`;
   const q=(a,f)=>this.el.querySelectorAll(a).forEach(b=>b.onclick=()=>f(b));
   q('[data-l]',b=>{CR().rl=+b.dataset.l;this.more=false;save();this.render()});q('[data-r]',b=>{this.set(i,b.dataset.r);this.render()});
-  q('[data-v]',b=>{x.r=x.v[+b.dataset.v].slice();this.msg='';save();this.render();this.play()});q('[data-d]',b=>{const j=+b.dataset.d,old=x.v.splice(j,1)[0];save();this.msg='Deleted. <button class="btn small" id="crUndo">Undo</button>';this.render();$('crUndo').onclick=()=>{x.v.splice(j,0,old);save();this.msg='';this.render()}});
+  q('[data-v]',b=>this.openVer(x.sv[+b.dataset.v]));q('[data-d]',b=>{const j=+b.dataset.d,old=x.sv.splice(j,1)[0];save();this.msg='Deleted. <button class="btn small" id="crUndo">Undo</button>';this.render();$('crUndo').onclick=()=>{this.x.sv.splice(j,0,old);save();this.msg='';this.render()}});
   if($('crBold'))$('crBold').onclick=()=>{this.bold=!this.bold;this.render()};if($('crMore'))$('crMore').onclick=()=>{this.more=!this.more;this.render()};
-  if($('crFlow'))$('crFlow').onclick=()=>{const j=x.v.findIndex(v=>v.join()===R.join());go('flow',s.id+'/'+(j<0?'now':j))};
+  if($('crVu'))$('crVu').onclick=()=>{this.msg='';this.back()};
+  if($('crFlow'))$('crFlow').onclick=()=>{const j=x.sv.findIndex(v=>isVer(s,v,R));go('flow',s.id+'/'+(j<0?'now':j))};
   $('crOrig').onclick=()=>this.run(x.o);if($('crBack'))$('crBack').onclick=()=>{audio.stopAll();x.r=x.o.slice();this.msg='';save();this.render()};
-  $('crSave').onclick=()=>{x.v.push(x.r.slice());if(x.v.length>12)x.v.shift();save();this.msg='Saved. Change some chords and compare.';this.render()};
-  $('crSug').onclick=()=>{x.r=suggest(s,x.o,lv,[x.r.join(),x.o.join()].concat(x.v.map(v=>v.join())));save();this.msg='Here\'s one idea. Change any chord you don\'t like.';this.render();this.play()}}
+  $('crSave').onclick=()=>{if(x.sv.length>=40){this.msg='That\'s 40 saved versions, which is as many as I can keep. Delete one first.';return this.render()}const v={c:x.r.slice(),o:x.o.slice(),h:x.h.slice(),p:placesOf(s).slice(),b:s.b};if(x.ev)v.ev=x.ev;x.sv.push(v);save();this.msg='Saved. Change some chords and compare.';this.render()};
+  $('crSug').onclick=()=>{x.r=suggest(s,x.o,lv,[x.r.join(),x.o.join()].concat(x.sv.map(v=>v.c.join())));save();this.msg='Here\'s one idea. Change any chord you don\'t like.';this.render();this.play()}}
  tip(){return`<div class="card"><h3>How to practice this</h3><p class="muted">${this.tab==='harm'?'Hum the melody and let your voice slide down to the lowest note that feels right under it. That\'s often the chord\'s root. Then check it. There can be more than one good answer.':'Change one bar at a time, then play the whole line. Listen to how the bass moves. If a chord sounds wrong alone but right on the way to the next one, it\'s doing its job.'}${G()?' When you like it, find the chords on your guitar.':` You can also play a chord ${isPhone()?'on the keys below':'on your piano'}, and the app puts it in the chosen bar.`}</p></div>`}
  /* a chord played on the piano goes into the chosen bar */
  onNote(e){if(e.src==='mic')return;clearTimeout(this.tm);this.tm=setTimeout(()=>{const h=[...Input.held];if(h.length<3)return;const key=this.x.key;let k=null;
@@ -2543,7 +2560,7 @@ destroy(){this.fin();this.gone=true;this.un();this.halt();clearInterval(this.iv)
  send(){this.fin();const d=this.d,c=CR(),b=d.b,n=[];d.parts.forEach((p,i)=>n.push(...partBar(p,b,!i)));
   const L=d.parts.map(p=>p.b-p.a).sort((x,y)=>x-y),len=L[L.length>>1],id=d.sent&&c.mine.some(m=>m.id===d.sent)?d.sent:'u'+Date.now(),u={id,name:d.name.replace(/[<>]/g,'').slice(0,40)||'My song',key:d.home,min:d.min?1:0,b,bpm:Math.max(40,Math.min(200,Math.round(b*60/len))),pk:0,n};
   if(!okMine(u)){this.msg='Something in these notes didn\'t fit. Check the parts and try again.';return this.body()}
-  const i=c.mine.findIndex(m=>m.id===id);i<0?c.mine.push(u):c.mine[i]=u;const R=d.parts.map(p=>{const q=ch(p.ch);return pc(q.o-d.home)+':'+q.id}),old=c.s[id]||{};c.s[id]={key:d.home,h:R.slice(),o:R.slice(),r:R.slice(),v:Array.isArray(old.v)&&pc((old.key||0)-d.home)===0?old.v:[]};c.song=id;d.sent=id;this.halt();save();go('reharm')}
+  const i=c.mine.findIndex(m=>m.id===id);if(i>=0&&c.s[id])crSong(id);i<0?c.mine.push(u):c.mine[i]=u;const R=d.parts.map(p=>{const q=ch(p.ch);return pc(q.o-d.home)+':'+q.id}),old=c.s[id]||{};c.s[id]={key:d.home,h:R.slice(),o:R.slice(),r:R.slice(),v:[],sv:Array.isArray(old.sv)&&pc((old.key||0)-d.home)===0?old.sv:[]};c.song=id;d.sent=id;this.halt();save();go('reharm')}
 
  /* ---- the screen under the video ---- */
  got(p){return this.step===2?(p.bass==null?'–':this.name(p.bass)):this.step===3?(p.mel.length?p.mel.slice(0,6).map(n=>this.name(n.m)).join(' ')+(p.mel.length>6?' …':''):'–'):this.step===4?(p.ch?this.cn(p):'–'):(p.b-p.a).toFixed(1)+' s'}
@@ -2592,8 +2609,8 @@ const LOOPS=[
  {id:'bitter',name:'Bittersweet',key:2,b:4,bpm:76,R:['0:maj7','9:m7','5:maj7','5:m6']}
 ];
 /* the player's own progressions: saved versions, and the one being worked on */
-function myLoops(){const c=CR(),out=[];allSongs().forEach(s=>{if(!c.s[s.id])return;const x=crSong(s.id),mk=(R,tag,nm)=>out.push({id:`${s.id}/${tag}`,name:nm,mine:true,min:s.min,key:x.key,b:s.b,bpm:Math.max(60,Math.min(120,s.bpm)),R});
-  x.v.forEach((v,i)=>mk(v,i,`${s.name}, version ${i+1}`));if(x.r&&!x.v.some(v=>v.join()===x.r.join())&&x.o&&x.r.join()!==x.o.join())mk(x.r,'now',`${s.name}, not saved yet`)});return out}
+function myLoops(){const c=CR(),out=[];allSongs().forEach(s=>{if(!c.s[s.id])return;const x=crSong(s.id),mk=(R,tag,nm,b)=>out.push({id:`${s.id}/${tag}`,name:nm,mine:true,min:s.min,key:x.key,b:[2,3,4].includes(b)?b:s.b,bpm:Math.max(60,Math.min(120,s.bpm)),R});
+  x.sv.forEach((v,i)=>{const f=fitVer(s,v);if(f.c.length)mk(f.c,i,`${s.name}, version ${i+1}`,v.b)});if(x.r&&!x.sv.some(v=>isVer(s,v,x.r))&&x.o&&x.r.join()!==x.o.join())mk(x.r,'now',`${s.name}, not saved yet`)});return out}
 function FL(){const c=CR(),f=c.fl=c.fl&&typeof c.fl==='object'?c.fl:{};if(typeof f.guide!=='boolean')f.guide=true;f.keys=f.keys&&typeof f.keys==='object'?f.keys:{};f.sp=[-1,0,1].includes(f.sp)?f.sp:0;f.n=f.n>0?f.n:0;return f}
 const flowLoop=()=>{const f=FL();return LOOPS.concat(myLoops()).find(l=>l.id===f.loop)||LOOPS[0]};
 const SCALE=l=>l.min?[0,2,3,5,7,8,10]:MAJ;
