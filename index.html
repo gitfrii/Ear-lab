@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Ear Lab</title>
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#171a21">
 <meta name="description" content="Train your ear for real playing, on piano or guitar.">
 <link rel="manifest" href="manifest.webmanifest">
@@ -129,6 +129,7 @@ button,select,label{touch-action:manipulation}html{-webkit-text-size-adjust:100%
 .phone #kbd{height:118px}.phone #kbd.fret{height:166px;grid-template-columns:36px repeat(12,1fr)}.phone .klabel{font-size:10px;bottom:4px}.phone #toast{bottom:210px;width:max-content;max-width:86vw;text-align:center}
 .phone #overlay{padding:14px;align-items:safe center;overflow:auto}.phone #overlay .card{padding:26px 18px}
 @media (max-height:500px){.phone #kbd{height:84px}.phone #kbd.fret{height:112px}.phone #mini{height:14px}.phone .fc b{width:15px;height:15px;margin:-7.5px 0 0 -7.5px;font-size:9px;line-height:15px}.phone header{padding-top:4px;padding-bottom:4px}}
+html:has(.phone){touch-action:pan-x pan-y}.phone main *,.phone nav *,.phone header *,.phone #overlay *{touch-action:pan-x pan-y}
 </style>
 </head>
 <body>
@@ -1660,6 +1661,13 @@ function wireBackup(main){const msg=t=>{$('bMsg').textContent=t};
   /* names of the player's own making never appear in the file, so any markup in it is damage or mischief */
   if(/[<>]/.test(JSON.stringify(o))){msg('That file has something unexpected in it. Nothing was changed.');return}
   const calib=S.calib,inst=S.inst;BKEYS.forEach(k=>{if(k!=='settings')store[k]=o[k]||(k==='sessions'?[]:{})});Object.assign(S,o.settings||{},{calib,inst});save();location.reload()}}
+
+/* ================= IPHONE DRAWING ================= */
+/* Safari can leave slices of old button text behind when a label or a button's width changes, above all when the page is slightly zoomed.
+   So the layout stays at its own size (a zoomed page also cuts off the keys), and a changed button or button bar is drawn again from nothing. */
+document.addEventListener('gesturestart',e=>{if(isPhone())e.preventDefault()},{passive:false});
+function redraw(el){const f=el.contains(document.activeElement)&&document.activeElement,d=el.style.display;el.style.display='none';void el.offsetHeight;el.style.display=d;if(f&&f!==document.activeElement)f.focus({preventScroll:true})}
+new MutationObserver(l=>{if(!isPhone())return;const S=new Set();l.forEach(m=>{const n=m.target.nodeType===1?m.target:m.target.parentElement;const b=n&&n.closest('.btn,.controls');if(!b||!b.isConnected||b.id==='micBtn')return;S.add(b.closest('.controls')||b)});S.forEach(redraw)}).observe(document.body,{subtree:true,childList:true,characterData:true});
 
 /* ================= VIEWS ================= */
 const App={view:null,trainer:null,unsubs:[]};
