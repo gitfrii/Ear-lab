@@ -132,7 +132,7 @@ button,select,label{touch-action:manipulation}html{-webkit-text-size-adjust:100%
 html:has(.phone){touch-action:pan-x pan-y}.phone main *,.phone nav *,.phone header *,.phone #overlay *{touch-action:pan-x pan-y}
 .cbars{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0}.cbar{padding:9px 3px;min-width:0;text-align:center}.cbar small{display:block;font-size:12px;color:var(--muted);line-height:1.3;min-height:16px}.cbar b{display:block;font-size:17px;margin-top:3px;overflow-wrap:anywhere}.cbar.now{background:#3a3524}
 .chs .btn{min-width:84px;font-weight:650}.chs small{color:var(--muted);font-weight:500;margin-right:3px}.say{margin:12px 0;min-height:26px}.say .ok{color:var(--good)}.say .wa{color:var(--warn)}
-.copts{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:8px;margin:8px 0 10px}.copts .btn{text-align:left;padding:9px 12px;color:var(--text)}.copts .btn.csel b{color:var(--acc)}.copts b{font-size:16px}.copts small{display:block;font-size:12.5px;line-height:1.35;color:var(--muted)}.copts .tg{color:#8fb7e8}
+.copts{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:8px;margin:8px 0 10px}.copts .btn{text-align:left;padding:9px 12px;color:var(--text)}.copts .btn.csel b{color:var(--acc)}.copts b{font-size:16px}.copts small{display:block;font-size:12.5px;line-height:1.35;color:var(--muted)}.copts .tg{color:#8fb7e8}.copts .btn.bold{border-style:dashed;border-color:#7a5a46}.copts .btn.bold.csel{border-color:var(--acc)}.copts .rb{color:#e3a17c}
 .cver{display:flex;gap:6px;margin:6px 0}.cver [data-v]{flex:1;text-align:left;line-height:1.5}.cact{margin-top:12px}
 .phone .cbars{gap:6px}.phone .cbar{padding:7px 2px}.phone .cbar b{font-size:14.5px}.phone .cbar small{font-size:11.5px}.phone .copts{grid-template-columns:1fr 1fr}.phone .copts .btn{padding:8px 10px}.phone .chs .btn{flex:1 1 28%;min-width:0}.phone .ctabs .btn{flex:1}.phone #crLv{flex-wrap:nowrap;gap:6px}.phone #crLv .btn{flex:1 1 auto;padding:5px 4px;font-size:13px}.phone .cact .btn{flex:1 1 28%;padding:8px 4px;font-size:14px;white-space:nowrap}
 .say:empty{margin:0;min-height:12px}.phone .crsel{flex-wrap:nowrap;margin-top:8px!important}.phone .crsel label span{display:none}.phone .crsel label:first-child{flex:1;min-width:0}.phone #crSong{width:100%}
@@ -1841,17 +1841,27 @@ const RESTFUL=['home','rel','bor','end'];
 /* how naturally one root moves to the next */
 const flow=(a,b)=>{const d=pc(b-a);return d===5?3:d===11?2.6:d===1?2:d===0?0.3:d===7||d===2||d===10?1.2:1};
 /* every chord that can carry this bar, given the chords around it, best first */
-function options(s,bar,prev,next,level){const last=next==null,out=[],B=s.bars[bar],nq=next&&ch(next),pq=prev&&ch(prev);
+const options=(s,bar,prev,next,level)=>optionsBy(s,bar,prev,next,level,x=>carries(s.bars[bar],x));
+function optionsBy(s,bar,prev,next,level,fits){const last=next==null,out=[],nq=next&&ch(next),pq=prev&&ch(prev);
  POOL[s.min?'min':'maj'].forEach(([o,ids,lv,kind,to])=>{if(lv>level)return;
   if(last){if(!RESTFUL.includes(kind)||!(s.min?[0,8]:[0,9,8,1]).includes(o))return}else{if(kind==='end')return;if(to&&!to.includes(nq.o))return;
    /* a chord that pulls hard should land on something, not on the same root again */
    if(nq.o===o&&kind!=='home'&&kind!=='rel'&&kind!=='pull')return}
-  ids.split(' ').forEach((id,i)=>{const x=o+':'+id;if(out.some(z=>z.x===x))return;const r=carries(B,x);if(!r)return;
+  ids.split(' ').forEach((id,i)=>{const x=o+':'+id;if(out.some(z=>z.x===x))return;const r=fits(x);if(!r)return;
    let v=(next?flow(o,nq.o):o===0?3:1)+(prev?flow(pq.o,o)*0.8:0)+(['1','5'].includes(r)?0:0.8)+(lv===level?1.4:0)-i*0.12;
    if(prev&&prev===x||next===x)v-=1.5;out.push({x,o,id,lv,kind,r,v})})});
  return out.sort((a,b)=>b.v-a.v)}
 /* a short list with variety: at most two on the same root */
 function shortList(L,n){const c={},out=[];L.forEach(z=>{if(out.length<n&&(c[z.o]=(c[z.o]||0)+1)<=2)out.push(z)});return out}
+/* Bolder chords: ones the careful rules leave out because something in them rubs against the melody.
+   A chord note may sit a half step under a melody note, or a melody note may be missing from the chord. Both at once on a long note is too much.
+   They still have to lead where the next chord goes. */
+function rubs(bar,x){const q=ch(x),out=[],seen=new Set();let hard=false;bar.forEach(n=>{if(n.o==null)return;const r=roleOf(n,x),u=q.c.f.find(t=>pc(n.o-q.o-TONE[t])===1),long=n.d>=1||n===mainNote(bar);if(r&&!(u&&long)||!r&&passes(n)&&n.d<=1.5&&!u)return;
+  if(!r&&u&&long)hard=true;if(!seen.has(n.o)){seen.add(n.o);out.push({n,r,u})}});return{list:out,hard}}
+function boldOptions(s,bar,prev,next,level){const B=s.bars[bar],m=mainNote(B);if(!m)return[];const usual=new Set(options(s,bar,prev,next,level).map(z=>z.x)),L=optionsBy(s,bar,prev,next,level,x=>{if(usual.has(x))return null;const z=rubs(B,x);return z.hard||!z.list.length||z.list.length>2||share(B,x)<0.4?null:roleOf(m,x)||'~'});
+ /* the nearest chords come first, not the newest kind */L.forEach(z=>{z.v-=rubs(B,z.x).list.length*0.8+(z.r==='~'?0.8:0)+(z.lv===level?1.4:0)+(z.lv>1?0.5:0)});return shortList(L.sort((a,b)=>b.v-a.v),10)}
+/* what rubs, in a few words */
+const rubText=(s,bar,x,key)=>rubs(s.bars[bar],x).list.map(z=>{const q=ch(x),mel=melName(z.n,key);return z.u?`${toneName(pc(key+q.o),crC(x,key),z.u)} is a half step under your ${mel}`:`your ${mel} isn't in the chord`}).join(', ');
 /* write a whole version: work backward from the last bar, so every chord knows where it is going, then keep the best of many tries */
 function suggest(s,base,level,avoid){let best=null;for(let k=0;k<60;k++){const R=base.slice();let sc=0;
   for(let i=R.length-1;i>=0;i--){const L=options(s,i,i?base[i-1]:null,R[i+1]||null,level).filter(z=>i<R.length-1||z.o===0||level>=3&&k%5===0);if(!L.length)continue;
@@ -2216,22 +2226,24 @@ class CreatePage{
   if($('crGo'))$('crGo').onclick=()=>{x.o=x.h.slice();x.r=x.h.slice();save();go('reharm')};
   this.el.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{this.set(i,b.dataset.h);this.render()})}
  reharm(){const s=this.s,x=this.x,key=x.key,i=this.sel,lv=CR().rl,R=x.r,L=options(s,i,R[i-1]||null,R[i+1]||null,lv);
-  let list=(this.more?L:shortList(L,6)).map(z=>z.x);[R[i],x.o[i]].forEach(z=>{if(!list.includes(z))list.unshift(z)});const all=[...new Set(L.map(z=>z.x).concat(R[i],x.o[i]))];
+  let list=(this.more?L:shortList(L,6)).map(z=>z.x);const bo=boldOptions(s,i,R[i-1]||null,R[i+1]||null,lv).map(z=>z.x).filter(z=>z!==x.o[i]),isB=z=>bo.includes(z),on=[R[i],x.o[i]].filter(z=>!(this.bold&&isB(z)));on.forEach(z=>{if(!list.includes(z))list.unshift(z)});const all=[...new Set(L.map(z=>z.x).concat(on))];
+  const card=(z,b)=>{const w=crWhy(s,i,z,R[i+1],key),rb=b||isB(z)?rubText(s,i,z,key):'';return`<button class="btn ${z===R[i]?'csel':''} ${b?'bold':''}" aria-pressed="${z===R[i]}" data-r="${z}"><b>${crName(z,key)}</b><small>${(rb?[w.adj]:[w.adj,w.role]).filter(Boolean).join(', ')}</small>${rb?`<small class="rb">${rb}</small>`:''}${z===x.o[i]?'<small class="tg">your starting chord</small>':w.tag?`<small class="tg">${w.tag}</small>`:''}</button>`};
   const sv=x.v.some(v=>v.join()===R.join()),ns=crVoice(s,R,key)[i],same=R.join()===x.o.join();
   this.el.innerHTML=`<div class="card">${this.top()}<h2 style="margin-top:16px">Same melody, new colors</h2><p class="muted">Tap a box and try different chords under it. The melody never changes.</p>
    ${this.bars(R)}${this.landing(R)}<div class="row cact"><button class="btn primary" id="crPlay">▶ Play mine</button><button class="btn" id="crOrig">Original</button><button class="btn" id="crSug">✨ Suggest one</button><button class="btn" id="crSave" ${sv||same?'disabled':''}>${sv?'♥ Saved':'♡ Save'}</button>${same?'':'<button class="btn" id="crBack">Start over</button>'}</div>
    <div class="say" aria-live="polite">${this.msg}</div>
    <div class="row" id="crLv">${RLEV.map((l,j)=>`<button class="btn small ${lv===j+1?'csel':''}" aria-pressed="${lv===j+1}" data-l="${j+1}">${l[0]}</button>`).join('')}</div><p class="small muted" style="margin:6px 0 12px">${RLEV[lv-1][1]}</p>
    <div class="small muted">Chords that can carry ${s.st?'box':'bar'} ${i+1}:</div>
-   <div class="copts">${list.map(z=>{const w=crWhy(s,i,z,R[i+1],key);return`<button class="btn ${z===R[i]?'csel':''}" aria-pressed="${z===R[i]}" data-r="${z}"><b>${crName(z,key)}</b><small>${[w.adj,w.role].filter(Boolean).join(', ')}</small>${z===x.o[i]?'<small class="tg">your starting chord</small>':w.tag?`<small class="tg">${w.tag}</small>`:''}</button>`}).join('')}</div>
+   <div class="copts">${list.map(z=>card(z)).join('')}</div>
    ${L.some(z=>!list.includes(z.x))||this.more&&shortList(L,6).length<L.length?`<button class="btn small" id="crMore">${this.more?'Show fewer':'Show all '+all.length}</button>`:`<p class="small muted" id="crAll" style="margin:8px 0 0">These are all ${all.length} at this level${lv<RLEV.length?`. ${RLEV[lv][0]} adds more`:''}.</p>`}
+   ${bo.length?`<div style="margin-top:10px"><button class="btn small ${this.bold?'csel':''}" id="crBold" aria-expanded="${!!this.bold}">🌶 ${this.bold?'Hide':'Show'} bolder chords</button></div>${this.bold?`<p class="small muted" style="margin:10px 0 0">These rub against the melody. Some players love that sound, so let your ear decide.</p><div class="copts" id="crBo">${bo.map(z=>card(z,true)).join('')}</div>`:''}`:'<p class="small muted" style="margin:8px 0 0">No bolder chords fit here.</p>'}
    <p class="small muted" style="margin:10px 0 0">To play <b>${crName(R[i],key)}</b>: ${ns.map(n=>n.nm).join(' · ')}, low to high.</p>
    ${same?'':'<div class="row" style="margin-top:12px"><button class="btn small" id="crFlow">Play over this in Flow →</button></div>'}
    ${x.v.length?`<h3 style="margin-top:18px">Saved versions</h3>${x.v.map((v,j)=>`<div class="cver"><button class="btn small" data-v="${j}">▶ ${v.map(z=>crName(z,key)).join(' – ')}</button><button class="btn small" data-d="${j}" aria-label="Delete this version">×</button></div>`).join('')}`:''}</div>${this.tip()}`;
   const q=(a,f)=>this.el.querySelectorAll(a).forEach(b=>b.onclick=()=>f(b));
   q('[data-l]',b=>{CR().rl=+b.dataset.l;this.more=false;save();this.render()});q('[data-r]',b=>{this.set(i,b.dataset.r);this.render()});
   q('[data-v]',b=>{x.r=x.v[+b.dataset.v].slice();this.msg='';save();this.render();this.play()});q('[data-d]',b=>{const j=+b.dataset.d,old=x.v.splice(j,1)[0];save();this.msg='Deleted. <button class="btn small" id="crUndo">Undo</button>';this.render();$('crUndo').onclick=()=>{x.v.splice(j,0,old);save();this.msg='';this.render()}});
-  if($('crMore'))$('crMore').onclick=()=>{this.more=!this.more;this.render()};
+  if($('crBold'))$('crBold').onclick=()=>{this.bold=!this.bold;this.render()};if($('crMore'))$('crMore').onclick=()=>{this.more=!this.more;this.render()};
   if($('crFlow'))$('crFlow').onclick=()=>{const j=x.v.findIndex(v=>v.join()===R.join());go('flow',s.id+'/'+(j<0?'now':j))};
   $('crOrig').onclick=()=>this.run(x.o);if($('crBack'))$('crBack').onclick=()=>{audio.stopAll();x.r=x.o.slice();this.msg='';save();this.render()};
   $('crSave').onclick=()=>{x.v.push(x.r.slice());if(x.v.length>12)x.v.shift();save();this.msg='Saved. Change some chords and compare.';this.render()};
