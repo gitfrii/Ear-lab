@@ -848,10 +848,48 @@ const PHR={id:'phr',title:'Phrases',
 
 /* ================= MODULE 4: BASS ROOTS ================= */
 const BASS_POOLS=[['I','IV','V'],['I','IV','V','vi'],['I','ii','iii','IV','V','vi'],['I','ii','IV','V','vi','♭VII','♭VI','iii']];
+/* ---- training with a band ---- */
+/* plays bars one after another, a little ahead. each(n) gets the time a bar starts and says false to stop. */
+function barRun(bd,o,t,bt,b,each){let n=0;const step=()=>{if(o.bus.dead||each(n,t)===false)return;n++;t+=b*bt;audio.later(step,t-0.7)};step()}
+const barsHTML=(id,L)=>`<div class="fbars" id="${id}" style="grid-template-columns:repeat(${Math.min(L.length,6)},1fr)">${L.map((x,i)=>`<div class="fbar"><small>${i+1}</small><b>${x}</b></div>`).join('')}</div>`;
+const barNow=(id,i)=>{const e=$(id);if(e)[...e.children].forEach((x,k)=>x.classList.toggle('now',k===i))};
+/* Bass Roots: the band loops, then the bass player drops out and the player takes over, in time */
+function bassBand(o){const{prog,tonic,bpm,onHome,homeMin,target,pool}=o,N=prog.length,bt=60/bpm,IN=2,ALL=4,R=prog.map(r=>RN[r][0]+':'+({maj:'maj',min:'min',dom7:'7'})[RN[r][1]]),l={b:4,bpm,key:tonic,min:homeMin?1:0,R},fe=o.feel;let api,done=false,B=[],log=[],b=null;
+ /* for each bar of a round: the note that was there, and how far it was from beat 1. Of notes struck together the lowest counts. */
+ const round=g=>prog.map((_,i)=>{const at=B[g*N+i];if(at==null)return null;const M=log.map(x=>({m:x.m,d:(x.t-at)/(bt*1000)})).filter(x=>x.d>=-0.4&&x.d<3.5).sort((x,y)=>x.d-y.d);if(!M.length)return null;const near=M.filter(x=>x.d<1.2).sort((x,y)=>Math.abs(x.d)-Math.abs(y.d))[0]||M[0],G=M.filter(x=>Math.abs(x.d-near.d)*bt<0.07),w=G.sort((x,y)=>x.m-y.m)[0],d=rel(w.m,tonic);return{d,ok:d===pc(target[i]),off:w.d*bt*1000,on:Math.abs(w.d)<=0.35}}),full=r=>r.every(x=>x&&x.ok);
+ const show=n=>{const g=Math.floor(n/N),r=round(g),e=$('bbB');if(e)[...e.children].forEach((x,i)=>{x.lastChild.textContent=r[i]&&i<=n%N?DEG[r[i].d]:'?';x.classList.toggle('now',i===n%N)})};
+ const grade=(r,on)=>{done=true;const ok=full(r),T=r.filter(x=>x&&x.ok),late=T.filter(x=>!x.on),m=T.length?avg(T.map(x=>x.off)):0;b=null;const e=$('bbB');if(e)[...e.children].forEach((x,i)=>{x.classList.remove('now');x.classList.toggle('got',!!(r[i]&&r[i].ok));x.lastChild.textContent=prog[i]});
+  let fb=seqHTML('Chords',prog.map((x,i)=>`${x} <span class="muted small">(${DEG[pc(target[i])]})</span>`))+seqHTML('Played',r.map(x=>x?DEG[x.d]:'–'),r.map(x=>!!(x&&x.ok)));
+  if(T.length)fb+=`<p>${late.length?`${late.length===T.length?'Right notes, but not on beat 1.':`${T.length-late.length} of ${T.length} right notes landed on beat 1.`} ${m>0?(late.length===T.length?'They came late.':'The others came late.')+' Hear the next chord in your head before it arrives.':(late.length===T.length?'They came early.':'The others came early.')+' Wait for the kick drum.'}`:ok?'Every one landed on beat 1, with the drums.':'The right ones landed on beat 1, with the drums.'}</p>`;
+  fb+=`<p class="muted small">Key of ${KEYN[tonic]}: ${prog.map(x=>KEYN[pc(tonic+RN[x][0])]+(RN[x][1]==='min'?'m':'')).join(' – ')}</p>`;api.finish({correct:ok,feedback:fb})};
+ return{tonic,start(a){api=a;api.setPrompt('Be the bass player. '+(onHome?'The first chord is always home (1).':'A home chord plays first to set the key.')+barsHTML('bbB',prog.map(()=>'?')));this.replay()},
+  replay(){audio.stopAll();const past=done;if(!past){log=[];B=[]}const w={mode:'solo',bass:true,feel:fe,dyn:n=>({e:n<N?2:3,crash:n>0&&n%N===0,fill:!past&&(n+1)%(N*IN)===0,end:n===w.end,solo:n>=w.nob}),nob:past?1e9:IN*N,end:-1},bd=flowBand(l,tonic,w),q=b=bd.mk();let t=audio.now()+0.15;
+   if(!onHome){audio.chord(voice(tonic,homeMin?'min':'maj'),t,bt*3.4,0.4,q.bus);audio.bass(36+tonic,t,bt*3.4,q.bus,0.5);t+=bt*4}
+   for(let k=0;k<4;k++)audio.click(t+k*bt,q.bus,k===0);t+=bt*4;api.setStatus('Listen low…');
+   barRun(bd,q,t,bt,4,(n,at)=>{const g=n/N;
+    /* a round has just been played: when it's all right, the band ends on the first chord */
+    if(!past&&n&&n%N===0){const r=round(g-1);if(full(r)||g===ALL&&log.length){w.end=n;bd.bar(q,n,at,bt);audio.later(()=>grade(full(r)?r:Array.from({length:ALL},(_,i)=>round(i)).reduce((x,y)=>y.filter(z=>z&&z.ok).length>=x.filter(z=>z&&z.ok).length&&y.some(Boolean)?y:x)),at);return false}}
+    if(n===ALL*N||past&&n===N*2){w.end=n;bd.bar(q,n,at,bt);audio.later(()=>{barNow('bbB',-1);api.setStatus(past?'':'I didn\'t hear any notes. Press Replay and hum along first, then play.')},at);return false}
+    bd.bar(q,n,at,bt);if(!past)B[n]=audio.ctxToPerf(at);audio.later(()=>{past?barNow('bbB',n%N):show(n);if(past)return;if(n===0)api.setStatus('Listen low, and hum the bass. Play along when you hear it, one note a bar.');else if(n===N*(IN-1)+Math.max(0,N-2))api.setStatus('Get ready. The bass player is about to drop out.');else if(n===N*IN)api.setStatus('🎹 <b>You\'re the bass player now.</b> One root a bar, on beat 1.')},at)})},
+  onNote(e){if(done)return;log.push({m:e.note,t:e.time-(e.src==='midi'?S.calib:0)});const n=B.filter(x=>x!=null&&x<=performance.now()+400*bt).length-1;if(n>=0)setTimeout(()=>{if(!done)show(Math.min(n,B.filter(x=>x!=null&&x<=performance.now()).length-1<0?0:n))},80)},
+  hint(){api.setStatus('Hint: the roots are some of '+pool.map(r=>DEG[RN[r][0]]).join(', ')+'. Hum the lowest sound on each chord change.')},
+  reveal(){if(done)return;const r=round(Math.max(0,Math.floor((B.filter(x=>x!=null&&x<=performance.now()).length-1)/N)));audio.stopAll();grade(full(r)?r.map((x,i)=>i?x:null):r)}}}
+/* Rhythm & Time: drums and one real chord to play the rhythm with */
+function rhyBand(bpm,grid){const root=randInt(0,11),x=lib(rand(['maj','min','maj7','m7','7','sus4'])),ns=placeChord(root,x,0,{root:1}),up=ns.slice(1),l={b:4,bpm,key:root,R:['0:'+x.id]},bt=60/bpm;let bd,q,D={e:3};
+ return{name:cName(root,x),notes:sounded(ns).map(n=>n.nm).join(' '),bus(){bd=flowBand(l,root,{mode:'jam',bass:false,feel:grid===16?'rnb':'pop',dyn:()=>D});q=bd.mk();return q.bus},
+  /* drums for a bar, with the root under beat 1 */
+  bar(t,o={}){D={e:2,...o};bd.bar(q,1,t,bt);const r=36+root;audio.bass(r>47?r-12:r,t,bt*3.2,q.ba,0.8)},hit(t,d){up.forEach((n,i)=>audio.piano(n.m,t+i*0.004,d,0.72,q.ke))}}}
+/* Chord Quality inside a progression: chords around the one that is asked for, so it is heard doing its job */
+function around(x){const f=x.f,h=t=>f.includes(t);return rand(h('b3')&&h('b5')?(h('b7')?[['2:*','7:7','0:min','0:min']]:[['0:maj','1:*','2:min','7:7']]):!h('3')&&!h('b3')||h('3')&&h('b7')?[['2:m7','7:*','0:maj7','9:m7'],['0:maj','5:maj','7:*','0:maj']]:h('b3')?[['2:*','7:7','0:maj7','9:m7'],['0:maj','9:*','5:maj','7:7']]:h('#5')?[['0:maj','0:*','5:maj','7:7']]:[['2:m7','7:7','0:*','9:m7'],['0:maj','9:min','5:*','7:7']])}
+function cqProg(type,root){const T=around(type),at=T.findIndex(z=>z.endsWith('*')),key=pc(root-+T[at].split(':')[0]),bpm=randInt(80,90),bt=60/bpm;
+ return{at,names:x=>T.map((z,i)=>{const[o,c]=z.split(':');return i===at?rootName(root,type)+x.sym:cName(pc(key+ +o),lib(c))}),
+  play(x,times,ns){audio.stopAll();const R=T.map(z=>z.replace('*',x.id)),l={b:4,bpm,key,R},bd=flowBand(l,key,{mode:'jam',bass:true,dyn:n=>({e:2,crash:false,fill:n===times*4-1,end:n===times*4})}),q=bd.mk(),V=R.map((z,i)=>{const[o,c]=z.split(':');return(i===at?ns:placeChord(pc(key+ +o),lib(c),0,{root:1})).map(n=>n.m)});let t=audio.now()+0.15;for(let k=0;k<4;k++)audio.click(t+k*bt,q.bus,k===0);t+=4*bt;
+   barRun(bd,q,t,bt,4,(n,tt)=>{if(n===times*4){audio.later(()=>barNow('cqB',-1),tt);return false}bd.bar(q,n,tt,bt);const v=V[n%4];[[0,2.3,0.6],[2.5,1.35,0.42]].forEach(([s,d,g])=>v.forEach((m,j)=>audio.piano(m,tt+s*bt+j*0.006,d*bt,g,q.ke)));audio.later(()=>barNow('cqB',n%4),tt)})}}}
+
 const BASS={id:'bass',title:'Bass Roots',
  descG:'Follow the low end. A chord loop plays twice, then you play the bass notes (chord roots) in order, in any octave.',
  tipsG:'Listen <b>low</b>. Hum the bass line with the loop, then find it on the two lowest strings. 1→4 feels like a lift, 1→5 like tension, 6 like home turned sad, and ♭7 like rock. Once you can follow the roots, you can play along with almost any song.',
- desc:'Follow the low end. A chord loop plays twice. Play the bass notes (chord roots) in order, in any octave. You can play along while it loops.',
+ desc:'Follow the low end. A band loops the chords twice, then the bass player drops out and you take over: the root of each chord, on beat 1, in any octave. You can play along sooner.',
  levels:['Chords 1, 4, 5 (starts on 1)','Adds 6 (starts on 1)','Adds 2 and 3 (can start anywhere)','Adds ♭7 and ♭6 (rock, gospel)'],
  tips:'Listen <b>low</b>. Hum the bass line with the loop. 1→4 feels like a lift, 1→5 like tension, 6 like home turned sad, and ♭7 like rock. Once you can follow the roots, you can play along with almost any pop or gospel tune: left hand on the root, right hand on the chord.',
  newItem(level,cfg){
@@ -859,6 +897,7 @@ const BASS={id:'bass',title:'Bass Roots',
   const prog=[onHome?(cfg?rand(homes):'I'):rand(pool)];
   while(prog.length<N){const c=rand(pool);if(c!==prog[prog.length-1])prog.push(c)}
   const target=prog.map(r=>RN[r][0]);const bpm=cfg?SPEED[cfg.speed]+randInt(-4,4):randInt(80,92);
+  if(!G())return bassBand({prog,tonic,bpm,onHome,homeMin,target,pool,feel:cfg||level<2?'pop':rand(['pop','pop','rnb','six'])});
   let api,done=false;const played=[];
   const add=grouper(n=>{if(done)return;played.push(n);api.setStatus(ICON()+' '+played.map(x=>'<b>'+DEG[rel(x,tonic)]+'</b>').join(' – ')+(played.length<N?' …':''));if(played.length>=N)grade()});
   const grade=()=>{done=true;const g=gradeSeq(target,played,tonic);
@@ -890,7 +929,7 @@ function genRhythm(level){
  }
  return{grid:8,slots:[0,2,4,6]};
 }
-function dedupe(h){const s=[...h].sort((a,b)=>a-b);return s.filter((x,i)=>i===0||x-s[i-1]>45)}
+function dedupe(h){const s=[...h].sort((a,b)=>a-b);return s.filter((x,i)=>i===0||x-s[i-1]>70)}
 function rhythmSVG(trP,barMs,grid,targets,H,res,used,tol){
  const X=t=>50+(t-trP)/barMs*690;let s=`<svg viewBox="0 0 760 104" class="rsvg">`;
  for(let g=0;g<=grid;g++){const x=50+g/grid*690,beat=g%(grid/4)===0;s+=`<line x1="${x}" y1="14" x2="${x}" y2="84" stroke="${beat?'#3d4555':'#242932'}" stroke-width="${beat?1.5:1}"/>`}
@@ -904,12 +943,12 @@ function rhythmSVG(trP,barMs,grid,targets,H,res,used,tol){
 }
 function echoItem(level,setBpm){
  const {grid,slots}=genRhythm(level);const bpm=setBpm||(level>=4?72:84);const beat=60/bpm,sub=beat*4/grid;
- let api,phase='idle',done=false,hits=[],targets=[],trP=0;
+ let api,phase='idle',done=false,hits=[],targets=[],trP=0;const bd=G()?null:rhyBand(bpm,grid);
  return{tonic:null,
-  start(a){api=a;api.setPrompt('<b>Rhythm echo.</b> Count-in, then the app plays a one-bar rhythm. Play it back on any key in the next bar while the click keeps going.');this.replay()},
-  replay(){audio.stopAll();const past=done;if(!past)hits=[];phase='idle';const bus=audio.bus();const t0=audio.now()+0.3;
-   for(let b=0;b<12;b++)audio.click(t0+b*beat,bus,b%4===0);
-   const tc=t0+4*beat,tr=tc+4*beat;slots.forEach(s=>audio.block(tc+s*sub,bus));
+  start(a){api=a;api.setPrompt(bd?`<b>Rhythm echo.</b> The piano plays a one-bar rhythm on <b>${bd.name}</b>, over drums. Play it back in the next bar. Use the chord <span class="muted small">(${bd.notes})</span> or any keys you like, since only the rhythm counts.`:'<b>Rhythm echo.</b> Count-in, then the app plays a one-bar rhythm. Play it back on any key in the next bar while the click keeps going.');this.replay()},
+  replay(){audio.stopAll();const past=done;if(!past)hits=[];phase='idle';const bus=bd?bd.bus():audio.bus();const t0=audio.now()+0.3;
+   for(let b=0;b<(bd?4:12);b++)audio.click(t0+b*beat,bus,b%4===0);
+   const tc=t0+4*beat,tr=tc+4*beat;if(bd){bd.bar(tc);bd.bar(tr);slots.forEach((s,i)=>bd.hit(tc+s*sub,Math.min(beat,((i+1<slots.length?slots[i+1]:grid)-s)*sub)*0.85))}else slots.forEach(s=>audio.block(tc+s*sub,bus));
    if(past){api.setStatus('Count-in… 1 2 3 4');audio.later(()=>api.setStatus('🔊 Listen…'),tc);audio.later(()=>api.setStatus('🎹 Your turn, if you like. This isn\'t counted.'),tr-beat*0.5);audio.later(()=>api.setStatus(''),tr+4*beat+0.3);return}
    targets=slots.map(s=>audio.ctxToPerf(tr+s*sub));trP=audio.ctxToPerf(tr);
    api.setStatus('Count-in… 1 2 3 4');audio.later(()=>api.setStatus('🔊 Listen…'),tc);
@@ -924,21 +963,22 @@ function echoItem(level,setBpm){
    let fb=rhythmSVG(trP,barMs,grid,targets,H,res,used,tol);
    if(offs.length){fb+=`<p>Average: <b>${Math.abs(m)<8?'right on the beat':Math.abs(Math.round(m))+' ms '+(m<0?'early (rushing)':'late (dragging)')}</b>. Spread ±${Math.round(Math.sqrt(avg(offs.map(d=>(d-m)**2))))} ms.</p>`}
    if(missing)fb+=`<p class="small">${missing} note${missing>1?'s':''} missed.</p>`;if(extras)fb+=`<p class="small">${extras} extra note${extras>1?'s':''}.</p>`;
-   if(!H.length)fb='<p>No notes heard in your bar. Play right after the "Your turn" prompt, on the click.</p>';
+   if(!H.length)fb='<p>No notes heard in your bar. Play right after the "Your turn" prompt, with the beat.</p>';
    if(ok&&Math.abs(m)>30)fb+=`<p class="small">Correct rhythm, but you sit a bit ${m<0?'ahead of':'behind'} the beat. ${m<0?'Think "lay back".':'Think "lean in".'}</p>`;
    api.finish({correct:ok,feedback:fb})}
  }
 }
 function steadyItem(setBpm){
- const bpm=setBpm||randInt(84,96),beat=60/bpm;let api,phase='idle',done=false,hits=[],grid=[];
+ const bpm=setBpm||randInt(84,96),beat=60/bpm;let api,phase='idle',done=false,hits=[],grid=[];const bd=G()?null:rhyBand(bpm,8),W=bd?'Drums':'Click',w=W.toLowerCase();
  return{tonic:null,
-  start(a){api=a;api.setPrompt('<b>Time check.</b> Play steady quarter notes with the click. The click drops out for 4 bars, so keep going on your own until it comes back.');this.replay()},
-  replay(){audio.stopAll();const past=done;if(!past)hits=[];const bus=audio.bus();const t0=audio.now()+0.3;
-   for(let b=0;b<32;b++){const bar=Math.floor(b/4);if(bar<=2||bar===7)audio.click(t0+b*beat,bus,b%4===0)}
-   const say=(h,b)=>audio.later(()=>api.setStatus(h),t0+b*beat);if(past){api.setStatus('Count-in…');say('🎹 Play along if you like. This isn\'t counted.',3.6);say('🤫 <b>Click off</b>. Keep the time!',12);say('🔔 Click back. How close are you?',28);say('',32.5);return}
+  start(a){api=a;api.setPrompt(bd?`<b>Time check.</b> Play one chord on every beat with the drums: <b>${bd.name}</b> <span class="muted small">(${bd.notes})</span>, or any keys. The drummer drops out for 4 bars. Keep going on your own until the drums come back.`:'<b>Time check.</b> Play steady quarter notes with the click. The click drops out for 4 bars, so keep going on your own until it comes back.');this.replay()},
+  replay(){audio.stopAll();const past=done;if(!past)hits=[];const bus=bd?bd.bus():audio.bus();const t0=audio.now()+0.3;
+   for(let b=0;b<32;b++){const bar=Math.floor(b/4);if(bd?bar===0:bar<=2||bar===7)audio.click(t0+b*beat,bus,b%4===0)}
+   if(bd)[1,2,7].forEach(n=>bd.bar(t0+n*4*beat,{fill:n===2,crash:n===7}));
+   const say=(h,b)=>audio.later(()=>api.setStatus(h),t0+b*beat);if(past){api.setStatus('Count-in…');say('🎹 Play along if you like. This isn\'t counted.',3.6);say(`🤫 <b>${W} off</b>. Keep the time!`,12);say(`🔔 ${W} back. How close are you?`,28);say('',32.5);return}
    grid=[];for(let b=4;b<32;b++)grid.push(audio.ctxToPerf(t0+b*beat));
-   api.setStatus('Count-in…');audio.later(()=>{phase='answer';api.setStatus('🎹 Play quarter notes <b>with the click</b>')},t0+4*beat-beat*0.4);
-   audio.later(()=>api.setStatus('🤫 <b>Click off</b>. Keep the time!'),t0+12*beat);audio.later(()=>api.setStatus('🔔 Click back. How close are you?'),t0+28*beat);
+   api.setStatus('Count-in…');audio.later(()=>{phase='answer';api.setStatus(`🎹 Play on every beat, <b>with the ${w}</b>`)},t0+4*beat-beat*0.4);
+   audio.later(()=>api.setStatus(`🤫 <b>${W} off</b>. Keep the time!`),t0+12*beat);audio.later(()=>api.setStatus(`🔔 ${W} back. How close are you?`),t0+28*beat);
    audio.later(()=>this.grade(),t0+32*beat+0.3)},
   onNote(e){if(phase==='answer'&&!done)hits.push(e.time-S.calib)},
   grade(){if(done)return;done=true;phase='idle';const H=dedupe(hits);const bm=beat*1000;
@@ -949,18 +989,18 @@ function steadyItem(setBpm){
     slope=pts.reduce((a,p)=>a+(p[0]-mx)*(p[1]-my),0)/Math.max(1e-6,pts.reduce((a,p)=>a+(p[0]-mx)**2,0))}}
    const userBpm=60000/(bm+slope),silAbs=avg(silOk.map(Math.abs));
    const ok=hitRate>=0.85&&silAbs<45&&Math.abs(userBpm-bpm)<2.5;
-   const W=720/errs.length;let s=`<svg viewBox="0 0 760 130" class="rsvg"><rect x="${20+8*W}" y="6" width="${16*W}" height="112" fill="#1c2029"/><text x="${20+16*W}" y="18" text-anchor="middle" class="rl">click off</text><line x1="20" y1="62" x2="740" y2="62" stroke="#3d4555"/><text x="2" y="30" class="rl">early</text><text x="2" y="108" class="rl">late</text>`;
-   errs.forEach((e,i)=>{const x=20+i*W+W*0.2,w=W*0.6;if(e==null){s+=`<text x="${x+w/2}" y="66" text-anchor="middle" class="rl miss">×</text>`;return}
+   const WD=720/errs.length;let s=`<svg viewBox="0 0 760 130" class="rsvg"><rect x="${20+8*WD}" y="6" width="${16*WD}" height="112" fill="#1c2029"/><text x="${20+16*WD}" y="18" text-anchor="middle" class="rl">${w} off</text><line x1="20" y1="62" x2="740" y2="62" stroke="#3d4555"/><text x="2" y="30" class="rl">early</text><text x="2" y="108" class="rl">late</text>`;
+   errs.forEach((e,i)=>{const x=20+i*WD+WD*0.2,w=WD*0.6;if(e==null){s+=`<text x="${x+w/2}" y="66" text-anchor="middle" class="rl miss">×</text>`;return}
     const v=Math.max(-150,Math.min(150,e))*0.33,col=Math.abs(e)<30?'#5cc28a':Math.abs(e)<60?'#e0a24c':'#e06464';
     s+=`<rect x="${x}" y="${v<0?62+v:62}" width="${w}" height="${Math.max(1.5,Math.abs(v))}" fill="${col}" rx="1.5"/>`});s+='</svg>';
    let fb=s;if(!H.length)fb='<p>No notes heard. Start playing quarter notes as soon as the count-in ends.</p>';
-   else{fb+=`<p>With click: <b>±${Math.round(avg(withC.map(Math.abs)))} ms</b> · On your own: <b>±${Math.round(silAbs)} ms</b> · Your tempo without the click: <b>${userBpm.toFixed(1)} bpm</b> (target ${bpm}). `;
+   else{fb+=`<p>With the ${w}: <b>±${Math.round(avg(withC.map(Math.abs)))} ms</b> · On your own: <b>±${Math.round(silAbs)} ms</b> · Your tempo on your own: <b>${userBpm.toFixed(1)} bpm</b> (target ${bpm}). `;
     fb+=Math.abs(userBpm-bpm)<1.2?'Rock steady.':userBpm>bpm?'You <b>sped up</b>, the most common habit. Feel the space between beats.':'You <b>slowed down</b>. Keep your energy forward.';fb+='</p>'}
    api.finish({correct:ok,feedback:fb})}
  }
 }
 const RHY={id:'rhy',title:'Rhythm & Time',
- desc:'Half of playing along is when, not which. Echo rhythms back exactly, and every few rounds keep steady time while the click disappears.',
+ desc:'Half of playing along is when, not which. Echo rhythms back exactly, and every few rounds keep steady time while the drums disappear.',
  levels:['Quarters and halves','Eighth notes','Syncopation and rests','Sixteenth notes'],
  tips:'Count out loud or tap your foot. Keep your arm relaxed: tension makes you rush. Rushing is the most common habit, so if your average is early, think "lay back". If the numbers look off on every hit, run the <b>timing calibration</b> in Setup once.',
  newItem(level,cfg){if(cfg)return cfg.kind==='steady'||(cfg.kind==='both'&&Math.random()<0.4)?steadyItem(cfg.bpm):echoItem(rand(cfg.val),cfg.bpm);return Math.random()<0.25?steadyItem():echoItem(level)}
@@ -986,30 +1026,31 @@ const CHQ={id:'chq',title:'Chord Quality',
  tipsG:'Describe the <b>feeling</b> first (bright, dark, bluesy, dreamy, tense), then name it. After each answer, find the chord on your guitar in two or three places.',
  desc:'Name the chord\'s color. Click an answer, or play the same kind of chord on any root and the app reads it from your keys.',
  levels:['Major and minor','Adds 7th and sus4','Adds maj7, m7 and diminished','Adds half-diminished, augmented and 6th','Adds 9ths: maj9, 9, m9, add9','Adds 9sus4, 13 and maj13','Adds altered 7ths: 7♭9, 7♯9, 7♯5, 13♭9'],
- tips:'Describe the <b>feeling</b> first (bright, dark, bluesy, dreamy, tense), then name it. After each answer, play the chord yourself in two or three keys. That locks the sound to your hands, which is what you need for playing along.',
+ tips:'From level 4 on, some questions put the chord inside a short progression with a band, because that\'s where you\'ll meet it. Describe the <b>feeling</b> first (bright, dark, bluesy, dreamy, tense), then name it. After each answer, play the chord yourself in two or three keys. That locks the sound to your hands, which is what you need for playing along.',
  newItem(level,cfg){
   const pool=(cfg?cfg.ch:CQ_ADD.slice(0,level).flat()).map(lib);
   /* at the higher levels, lean toward the chords that are new there */
   const type=!cfg&&level>=4&&Math.random()<0.6?lib(rand(CQ_ADD[level-1])):rand(pool);
   const picks=(cfg||level>=4)&&pool.length>4?fourChoices(type,pool):pool.slice();picks.sort((a,b)=>LIB.indexOf(a)-LIB.indexOf(b));
   /* once two-handed chords are around, every chord gets a bass root, so the register gives nothing away */
-  const big=pool.some(x=>x.g>=2),root=cfg?rand(cfg.key):randInt(0,11),how=cfg?cfg.how:'both';let api,done=false,tm=null;
+  const big=pool.some(x=>x.g>=2),root=cfg?rand(cfg.key):randInt(0,11),how=cfg?cfg.how:'both';let api,done=false,tm=null;const pg=!cfg&&level>=4&&Math.random()<0.6?cqProg(type,root):null;
   const same=x=>({...x,rn:rootName(root,type)}),spell=x=>spelledRow(rootName(root,type)+x.sym,x,place(same(x)));
   const place=x=>placeChord(root,x,x.id==='13'?1:0,big?{root:1}:{});
   const play=x=>{audio.stopAll();const b=audio.bus(),t=audio.now()+0.08,ns=place(x);if(how==='roll')ns.forEach((n,i)=>audio.piano(n.m,t+i*0.35,1.8,0.6,b,i<ns.length-1?0.33:1));else playPlaced(ns,t,2.3,b,how==='both'?0.28:0)};
+  const inP=x=>pg.play(x,1,place(same(x))),full=()=>{const e=$('cqB');if(e)pg.names(type).forEach((n,i)=>e.children[i].lastChild.textContent=n)};
   return{tonic:null,
-   start(a){api=a;api.setPrompt('What <b>color</b> is this chord?');api.setAnswers(picks.map(x=>({label:typeLabel(x),value:x.id,sub:degLine(x)})));this.replay()},
-   replay(){play(type)},
+   start(a){api=a;api.setPrompt(pg?`What <b>color</b> is the chord in <b>bar ${pg.at+1}</b>?`+barsHTML('cqB',[0,1,2,3].map(i=>i===pg.at?'?':'·')):'What <b>color</b> is this chord?');api.setAnswers(picks.map(x=>({label:typeLabel(x),value:x.id,sub:degLine(x)})));this.replay()},
+   replay(){if(pg)pg.play(type,done?1:2,place(same(type)));else play(type)},
    hear(v){const x=lib(v);play(x);return spelledText(rootName(root,type)+x.sym,place(same(x)))},
    onButton(v){if(!done)this.answer(lib(v))},
    onNote(){clearTimeout(tm);tm=setTimeout(()=>{if(Input.held.size<3)return;let q=heardType(Input.held,picks);const inC=q&&picks.includes(q.c);
      if(!inC){const d=detectChord([...Input.held]);const c=d&&lib(OLDQ[d.type]||d.type);if(c&&(!q||picks.includes(c)))q={c,p:d.root}}if(!q)return;
      if(done||!picks.includes(q.c))api.setStatus(`You're holding <b>${cName(q.p,q.c)}</b>${done?'':", which isn't one of the choices"}`);else this.answer(q.c,q)},200)},
-   answer(v,q){done=true;const ok=v===type;markAns(typeLabel(type),typeLabel(v));
+   answer(v,q){done=true;const ok=v===type;if(pg){audio.stopAll();full()}markAns(typeLabel(type),typeLabel(v));
     let fb=`It was <b>${cName(root,type)}</b>, ${type.name}. ${type.color}`;if(q)fb+=`<br><span class="muted small">You played ${cName(q.p,q.c)}.</span>`;
     if(!ok)fb+=`<br>You chose ${v.name}. ${v.color}`;fb+=spell(type)+(ok?'':spell(v)+'<div class="small muted">Compare them back to back:</div>');
-    api.setExtra([{label:(ok?'▶ ':'▶ Correct: ')+cName(root,type),fn:()=>play(type)},!ok&&{label:'▶ You chose: '+rootName(root,type)+v.sym,fn:()=>play(v)}]);api.finish({correct:ok,feedback:fb})},
-   reveal(){if(done)return;done=true;markAns(typeLabel(type),null);api.setExtra([{label:'▶ '+cName(root,type),fn:()=>play(type)}]);api.finish({correct:false,feedback:`It was <b>${cName(root,type)}</b>, ${type.name}. ${type.color}`+spell(type)})}
+    api.setExtra([pg&&{label:'▶ In the song',fn:()=>inP(type)},pg&&!ok&&{label:'▶ In the song with your answer',fn:()=>inP(v)},{label:(ok?'▶ ':'▶ Correct: ')+cName(root,type),fn:()=>play(type)},!ok&&{label:'▶ You chose: '+rootName(root,type)+v.sym,fn:()=>play(v)}]);api.finish({correct:ok,feedback:fb})},
+   reveal(){if(done)return;done=true;if(pg){audio.stopAll();full()}markAns(typeLabel(type),null);api.setExtra([pg&&{label:'▶ In the song',fn:()=>inP(type)},{label:'▶ '+cName(root,type),fn:()=>play(type)}]);api.finish({correct:false,feedback:`It was <b>${cName(root,type)}</b>, ${type.name}. ${type.color}`+spell(type)})}
   }}
 };
 
@@ -1065,7 +1106,7 @@ class Trainer{
  }
  eyebrow(){if(!$('tEyebrow'))return;$('tEyebrow').textContent=this.session?`Daily session · ${this.session.left()} left · ${this.session.log.length} done`:this.mod.eyebrow||'Training'}
  head(){const m=this.mod;$('tTitle').textContent=m.title;$('tDesc').textContent=$('tDescP').textContent=G()&&m.descG||m.desc;$('tTips').innerHTML=G()&&m.tipsG||m.tips;
-  $('tLevel').innerHTML=m.levels.map((l,i)=>`<option value="${i+1}" ${Stats.level(m.id)===i+1?'selected':''}>${i+1} · ${l}</option>`).join('');this.eyebrow();this.modes();this.score();Mix.at({home:'Backing track',fol:'Band',aud:'Backing',bass:'Backing track',rhy:'Click'}[m.id]||'')}
+  $('tLevel').innerHTML=m.levels.map((l,i)=>`<option value="${i+1}" ${Stats.level(m.id)===i+1?'selected':''}>${i+1} · ${l}</option>`).join('');this.eyebrow();this.modes();this.score();Mix.at({home:'Backing track',fol:'Band',aud:'Backing',bass:'Band',rhy:'Drums',chq:'Band'}[m.id]||'')}
  score(){if(this.cust()){const a=custAcc(this.mod,10);$('tScore').textContent=`Now ${this.tally.c}/${this.tally.n} · Custom: ${a.c}/${a.n} of last 10`;return}const p=Stats.progress(this.mod.id);$('tScore').textContent=`Now ${this.tally.c}/${this.tally.n} · ${lvlName(this.mod)}: ${p.c}/${p.n} of last 10`}
  newItem(mod){const auto=this.moving;this.moving=false;this.stay();if(mod)this.mod=mod;const set=this.open&&this.cust();this.open=set;audio.stopAll();Mic.rest();Kbd.clear('target');this.done=false;this.viaMic=false;
   ['tPrompt','tStatus','tAnswers','tExtra'].forEach(id=>$(id).innerHTML='');$('tFeedback').className='feedback';$('tFeedback').innerHTML='';$('tBody').classList.remove('done');$('tHint').disabled=$('tReveal').disabled=false;$('tNext').textContent='Skip';
@@ -1762,8 +1803,8 @@ BASS.custom={def:{ch:['I','IV','V','vi'],len:4,start:'any',speed:'med',key:ALLK}
  fields:[{k:'ch',label:'Chords',note:'Capitals are major, small letters are minor.',multi:1,min:2,opts:BCH.map(x=>[x,x]),picks:[['1, 4, 5',{ch:['I','IV','V']}],['Pop four',{ch:['I','IV','V','vi']}],['Whole major key',{ch:['I','ii','iii','IV','V','vi']}],['Minor key',{ch:['i','iv','v','♭III','♭VI','♭VII']}]]},
   {k:'len',label:'Chords per loop',opts:nums(2,6)},{k:'start',label:'The loop starts',note:'"On home" needs I or i in the list.',opts:[['on','On home'],['any','Anywhere']]},fSpeed,fKeys],
  sum:c=>[BCH.filter(x=>c.ch.includes(x)).join(', '),c.len+' chords',c.start==='on'?'starts on home':'starts anywhere',c.speed==='med'?'medium speed':c.speed,keySum(c)]};
-RHY.custom={def:{kind:'echo',val:[2],bpm:80},fields:[{k:'kind',label:'Exercise',opts:[['echo','Echo a rhythm'],['steady','Keep time without the click'],['both','Both']]},{k:'val',label:'Rhythms to echo',multi:1,min:1,opts:[[1,'Quarters and halves'],[2,'Eighths'],[3,'Syncopation and rests'],[4,'Sixteenths']]},{k:'bpm',label:'Tempo',opts:[60,70,80,90,100,110,120].map(x=>[x,String(x)])}],
- sum:c=>[{echo:'Echo a rhythm',steady:'Keep time without the click',both:'Echo and steady time'}[c.kind],c.kind==='steady'?'':RHY.custom.fields[1].opts.filter(o=>c.val.includes(o[0])).map(o=>o[1].toLowerCase()).join(', '),c.bpm+' bpm']};
+RHY.custom={def:{kind:'echo',val:[2],bpm:80},fields:[{k:'kind',label:'Exercise',opts:[['echo','Echo a rhythm'],['steady','Keep time without the drums'],['both','Both']]},{k:'val',label:'Rhythms to echo',multi:1,min:1,opts:[[1,'Quarters and halves'],[2,'Eighths'],[3,'Syncopation and rests'],[4,'Sixteenths']]},{k:'bpm',label:'Tempo',opts:[60,70,80,90,100,110,120].map(x=>[x,String(x)])}],
+ sum:c=>[{echo:'Echo a rhythm',steady:'Keep time without the drums',both:'Echo and steady time'}[c.kind],c.kind==='steady'?'':RHY.custom.fields[1].opts.filter(o=>c.val.includes(o[0])).map(o=>o[1].toLowerCase()).join(', '),c.bpm+' bpm']};
 const ofG=(...g)=>LIB.filter(x=>g.includes(x.g)).map(x=>x.id);
 CHQ.custom={def:{ch:['maj7','7','m7'],how:'both',key:ALLK},fields:[{k:'ch',label:'Chord types',note:'Tap a group name to turn the whole group on or off. With more than four types, each question shows four answers.',multi:1,min:2,opts:LIB.map(x=>[x.id,tName(x)]),groups:CGROUPS.map((g,i)=>[g,ofG(i)]),
    picks:[['Main 7ths',{ch:['maj7','7','m7','m7b5']}],['7th against 9th',{ch:['maj7','maj9','7','9','m7','m9']}],['All 33',{ch:LIB.map(x=>x.id)}]]},{k:'how',label:'How they play',opts:[['chord','Together'],['roll','One note at a time'],['both','Notes, then together']]},{...fKeys,label:'Roots'}],
@@ -3159,8 +3200,8 @@ function flowBand(l,key,w={mode:'solo',bass:true}){const has=k=>!w.only||w.only=
    else{audio.thump(t,o.dr,n%2?0.6:0.9);audio.snare(t+bt,o.dr)}}
    if(D?D.crash:n&&n%8===0)audio.noiseHit(t,o.dr,{freq:5200,dur:0.9,gain:0.12});
    /* the bass leans on the root, then steps toward the next one */
-   const B=(k,m,d,v)=>audio.bass(m,t+k*bt,d*bt,o.ba,v),ap=nx===L?(L+7<=52?L+7:L-5):nx+(nx>L?-1:1)*(SCALE(l).includes(pc(nx+(nx>L?-1:1)-key))?1:2);
-   if((w.mode!=='jam'||w.bass)&&has('bass')&&DK!=='drums'){if(DK==='build')for(let k=0;k<b*2;k++)B(lean(k/2,fe),L,0.42,0.6+0.3*(D.i/D.of));else if(fe!=='pop')feelBass(fe,b,L,ap,l.R[i],key,full,B);else if(b===4){B(0,L,1.35,1);B(1.5,L,0.45,0.75);B(2,full?(L+7<=50?L+7:L):L,1.3,0.85);B(3.5,ap,0.45,0.7)}else if(b===3){B(0,L,1.8,1);B(2,full?ap:L,0.9,0.75)}else{B(0,L,1.35,1);if(full)B(1.5,ap,0.45,0.7)}}
+   const B=(k,m,d,v)=>audio.bass(m,t+k*bt,d*bt,o.ba,v),v5=chordPcs(l.R[i],key).includes(pc(L+7)),ap=nx===L?(!v5?L:L+7<=52?L+7:L-5):nx+(nx>L?-1:1)*(SCALE(l).includes(pc(nx+(nx>L?-1:1)-key))?1:2);
+   if((w.mode!=='jam'||w.bass)&&has('bass')&&DK!=='drums'&&!(D&&D.solo)){if(DK==='build')for(let k=0;k<b*2;k++)B(lean(k/2,fe),L,0.42,0.6+0.3*(D.i/D.of));else if(fe!=='pop')feelBass(fe,b,L,ap,l.R[i],key,full,B);else if(b===4){B(0,L,1.35,1);B(1.5,L,0.45,0.75);B(2,full&&v5&&L+7<=50?L+7:L,1.3,0.85);B(3.5,ap,0.45,0.7)}else if(b===3){B(0,L,1.8,1);B(2,full?ap:L,0.9,0.75)}else{B(0,L,1.35,1);if(full)B(1.5,ap,0.45,0.7)}}
    if(tune)tune[n%tune.length].forEach(z=>FSND.lead(z.m,t+lean(z.s,fe)*bt,z.d*bt*0.9,o.me));const show=w.rhy&&n<2;if(DK==='drums')return;if(w.mode!=='solo'&&!(w.mode==='sit'&&w.keys)&&!show||!has('keys'))return;
    const K=(k,d,v)=>R.forEach((m,j)=>audio.piano(m,t+k*bt+j*0.007,d*bt,v,o.ke));if(show)return w.rhy.s.forEach((s,j)=>K(s,w.rhy.d[j],0.6));
    if(fe!=='swing')audio.pad(R,t,b*bt,o.ke);if(fe!=='pop'){const z=FEELS[fe].rh[fe==='swing'?(n%4===3?1:0):fe==='six'?(full?2:0):0];return z[1].forEach((s,j)=>{if(s<b)K(s,Math.min(z[2][j],b-s),j?0.45:0.55)})}
