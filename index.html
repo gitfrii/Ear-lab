@@ -104,7 +104,7 @@ input[type=range],input[type=checkbox]{accent-color:var(--acc)}
 .mvsteps{margin-top:12px}.mvstep{display:grid;grid-template-columns:30px 1fr auto 92px;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.mvstep .btn{justify-self:end}
 .num{width:26px;height:26px;line-height:24px;text-align:center;border-radius:50%;border:1px solid var(--line);color:var(--muted);font-size:13px}.num.ok{color:var(--good);border-color:#2e5a43}.mvstep.cur .num:not(.ok){color:var(--acc);border-color:var(--acc)}
 .mvrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}.mvrow .lbl{width:96px}
-.cfield{margin:0 0 16px}.cfield>.row{margin-top:6px}#tSet{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}#tNow{margin-top:8px}.gear{font-size:17px;line-height:1;padding:7px 11px}
+.tmy{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}.phone #tNow .tmy label{display:inline}.phone #tModes:has([data-m=my]){flex-wrap:nowrap;gap:4px}.phone #tModes:has([data-m=my]) .btn{flex:1 1 auto;min-width:0;padding:7px 1px;font-size:12px;white-space:nowrap}.phone .tmy>span{display:none}.phone .card:has(.tmy) .prompt{margin:8px 0}.phone .card:has(.tmy) .status:empty{display:none}.cfield{margin:0 0 16px}.cfield>.row{margin-top:6px}#tSet{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}#tNow{margin-top:8px}.gear{font-size:17px;line-height:1;padding:7px 11px}
 .cgroup{display:grid;grid-template-columns:110px 1fr;gap:10px;align-items:start;margin:10px 0}.csel{border-color:var(--acc);color:var(--acc)}
 em.R{background:#8a5a00;color:#fff}em.L{background:#2f62a8;color:#fff}
 #menuBtn{display:none;font-size:18px;line-height:1;padding:8px 12px}#micBtn{font-variant-numeric:tabular-nums}#micBtn.live{border-color:var(--good);color:var(--good)}
@@ -217,7 +217,6 @@ html:has(.phone){touch-action:pan-x pan-y}.phone main *,.phone nav *,.phone head
     <button data-view="bass">Bass Roots</button>
     <button data-view="rhy">Rhythm &amp; Time</button>
     <button data-view="chq">Chord Quality</button>
-    <button data-view="myc">My Chords by Ear</button>
     <button data-view="moves">Chord Moves</button>
     <button data-view="warmup">▶ Technique warm-up</button>
     <button data-view="tech">Technique exercises</button>
@@ -1135,10 +1134,10 @@ class Trainer{
   $('tGear').onclick=()=>this.gear();$('tNext').onclick=()=>this.next();$('tLevel').onchange=e=>{Stats.setLevel(this.mod.id,+e.target.value);this.newItem(this.mod)};
  }
  eyebrow(){if(!$('tEyebrow'))return;$('tEyebrow').textContent=this.session?`Daily session · ${this.session.left()} left · ${this.session.log.length} done`:this.mod.eyebrow||'Training'}
- head(){const m=this.mod;$('tTitle').textContent=m.title;$('tDesc').textContent=$('tDescP').textContent=G()&&m.descG||m.desc;$('tTips').innerHTML=G()&&m.tipsG||m.tips;
+ head(){const m=this.mod;$('tTitle').textContent=m===MYC&&!this.session?CHQ.title:m.title;$('tDesc').textContent=$('tDescP').textContent=G()&&m.descG||m.desc;$('tTips').innerHTML=G()&&m.tipsG||m.tips;
   $('tLevel').innerHTML=m.levels.map((l,i)=>`<option value="${i+1}" ${Stats.level(m.id)===i+1?'selected':''}>${i+1} · ${l}</option>`).join('');this.eyebrow();this.modes();this.score();Mix.at({home:'Backing track',fol:'Band',aud:'Backing',bass:'Band',rhy:'Drums',chq:'Band'}[m.id]||'')}
  score(){if(this.cust()){const a=custAcc(this.mod,10);$('tScore').textContent=`Now ${this.tally.c}/${this.tally.n} · Custom: ${a.c}/${a.n} of last 10`;return}const p=Stats.progress(this.mod.id);$('tScore').textContent=`Now ${this.tally.c}/${this.tally.n} · ${lvlName(this.mod)}: ${p.c}/${p.n} of last 10`}
- newItem(mod){const auto=this.moving;this.moving=false;this.stay();if(mod)this.mod=mod;const set=this.open&&this.cust();this.open=set;audio.stopAll();Mic.rest();Kbd.clear('target');this.done=false;this.viaMic=false;
+ newItem(mod){const auto=this.moving;this.moving=false;this.stay();if(mod)this.mod=mod;if(!this.session&&(this.mod===CHQ||this.mod===MYC))this.mod=mineOn()?MYC:CHQ;const set=this.open&&this.cust();this.open=set;audio.stopAll();Mic.rest();Kbd.clear('target');this.done=false;this.viaMic=false;
   ['tPrompt','tStatus','tAnswers','tExtra'].forEach(id=>$(id).innerHTML='');$('tFeedback').className='feedback';$('tFeedback').innerHTML='';$('tBody').classList.remove('done');$('tHint').disabled=$('tReveal').disabled=false;$('tNext').textContent='Skip';
   this.head();$('tSet').style.display=set?'':'none';$('tBody').style.display=set?'none':'';if(set){this.item=null;setKey(null);this.panel();return}
   const lvl=Stats.level(this.mod.id),cu=this.cust();this.item=this.mod.newItem(lvl,cu?cfgOf(this.mod):null);this.item.level=lvl;this.item.custom=cu;setKey(this.item.tonic,this.item.keyLabel);
@@ -1564,8 +1563,9 @@ const cSolid=id=>{const x=cStat(id);return Object.keys(x.keys).length>=8&&x.ear.
 const FOURTHS=[0,5,10,3,8,1,6,11,4,9,2,7];
 function playPlaced(ns,t,dur,bus,roll){const s=ns.slice().sort((a,b)=>a.m-b.m);if(roll){s.forEach((n,i)=>audio.piano(n.m,t+i*roll,1.4,0.6,bus,roll*0.95));t+=s.length*roll+0.25}s.forEach((n,i)=>audio.piano(n.m,t+i*0.006,dur,0.58,bus));return t+dur}
 
-/* ================= MODULE 7: MY CHORDS BY EAR ================= */
-const MYC={id:'myc',title:'My Chords by Ear',
+/* ================= CHORD QUALITY: MY CHORDS ================= */
+/* a choice on the Chord Quality page. It keeps its own id, so its level and scores stay apart from the levels there. */
+const MYC={id:'myc',title:'Chord Quality: my chords',
  desc:'The chords you marked as learning, by sound. Name the color, or play the same kind of chord on any root.',
  levels:['Two choices: your chord or its closest relative','All your learning chords','Your chords plus the ones you know, any voicing'],
  tips:'Listen for what the extension <b>adds</b>. A 9th puts air on top of a 7th. A 13th makes it warmer. A sus chord sounds like it is waiting. After each answer, compare the two chords back to back.',
@@ -1592,6 +1592,8 @@ const MYC={id:'myc',title:'My Chords by Ear',
   }}
 };
 const trainList=()=>learning().length?TRAIN.concat(MYC):TRAIN;
+/* My chords is chosen on the Chord Quality page, and there is something to ask */
+const mineOn=()=>!G()&&learning().length>0&&Stats.mod('chq').mode==='mine';
 
 /* ================= CHORDS PAGE ================= */
 class ChordsPage{
@@ -1609,7 +1611,7 @@ class ChordsPage{
   this.ns=placeChord(p,c,this.vi());
   this.el.innerHTML=`<div class="card tcard ${this.edit?'editing':''}"><div class="thead"><div><div class="eyebrow">My chords</div><h3 style="margin:2px 0 0">${L.length?`Learning ${L.length} chord type${L.length>1?'s':''}`:'Nothing marked as learning yet'}</h3></div><span class="spacer"></span>
     <div class="row" style="justify-content:flex-end"><button class="btn ${this.edit?'csel':''}" id="cEdit">${this.edit?'✓ Done':'Edit list'}</button><button class="btn" id="cClear" ${L.length?'':'disabled'}>Clear all</button>
-    ${L.length||this.edit?`<button class="btn primary" id="cQuiz" ${L.length?'':'disabled'}>▶ Practice my chords</button>`:'<button class="btn primary" id="cStart">Start with the three main 7ths</button>'}</div></div>
+    ${L.length||this.edit?`<button class="btn primary" id="cQuiz" ${L.length?'':'disabled'}>▶ Practice my chords</button><button class="btn" id="cEar" ${L.length?'':'disabled'}>Name them by ear</button>`:'<button class="btn primary" id="cStart">Start with the three main 7ths</button>'}</div></div>
    <div class="row" style="margin-top:10px">${L.length?L.map(x=>{const t=`${tName(x)} <span class="muted">· ${Object.keys(cStat(x.id).keys).length}/12 keys</span>`;return`<span class="lchip">${this.edit?`<span class="nm">${t}</span>`:`<button class="nm" data-c="${x.id}">${t}</button>`}<button class="rm" data-x="${x.id}" title="Remove" aria-label="Remove ${tName(x)}">×</button></span>`}).join(''):`<span class="muted small">${this.edit?'Tap the chords you want to learn below.':'Press Edit list, then tap the chords you want to learn.'}</span>`}</div>
    <div class="row small muted lmsg" aria-live="polite">${this.msg?`<span>${this.msg}</span>${this.prev?'<button class="btn small" id="cUndo">Undo</button>':''}`:'<span>Removing a chord keeps the progress you made on it.</span>'}</div>
    <p class="muted small" style="margin-bottom:0">${L.length>4?'That\'s a lot at once. Three or four at a time sticks better.':L.length?'These also come up in your ear sessions and technique warm-ups.':'Three or four at a time works best. They\'ll come up in your ear sessions and technique warm-ups.'}</p></div>
@@ -1634,7 +1636,7 @@ ${this.edit?'':`  <div class="card tcard"><div class="thead"><div><div class="bi
   this.el.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>this.change(`${tName(lib(b.dataset.x))} removed.`,()=>setChord(b.dataset.x,null)));
   this.el.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{const id=b.dataset.t,on=CS().learn.includes(id);this.change(`${tName(lib(id))} ${on?'removed':'added'}.`,()=>setChord(id,on?null:'learn'))});
   on('cEdit',()=>{this.halt();this.edit=!this.edit;this.msg='';this.prev=null;this.render();$('main').scrollTop=0});on('cClear',()=>this.change('List cleared.',()=>{CS().learn=[];save()}));on('cUndo',()=>this.undo());
-  on('cStart',()=>{this.pick(this.p,'maj7');this.change('The three main 7ths were added.',()=>['maj7','7','m7'].forEach(x=>setChord(x,'learn')))});on('cQuiz',()=>{this.halt();this.edit=false;this.msg='';this.prev=null;this.quiz={ok:0,n:0};this.nextQuiz()});
+  on('cEar',()=>go('myc'));on('cStart',()=>{this.pick(this.p,'maj7');this.change('The three main 7ths were added.',()=>['maj7','7','m7'].forEach(x=>setChord(x,'learn')))});on('cQuiz',()=>{this.halt();this.edit=false;this.msg='';this.prev=null;this.quiz={ok:0,n:0};this.nextQuiz()});
   on('cLearn',()=>this.change(`${tName(c)} added.`,()=>setChord(c.id,'learn')));on('cKnow',()=>this.change(`${tName(c)} marked as known.`,()=>setChord(c.id,'known')));on('cDrop',()=>this.change(`${tName(c)} removed.`,()=>setChord(c.id,null)));
   if(this.edit)return;
   $('cRoot').onchange=e=>this.pick(+e.target.value,c.id);if($('cV'))$('cV').onchange=e=>{cStat(c.id).v=+e.target.value;save();this.halt();this.render()};
@@ -1810,7 +1812,7 @@ function movesToday(){const c=mvCur();if(!c)return'';const l=LESSONS.find(l=>l.s
 const MODES=['Beginner','Intermediate','Advanced'];
 HOME.bands=FOL.bands=AUD.bands=PHR.bands=BASS.bands=RHY.bands=[[1],[2,3],[4]];CHQ.bands=[[1],[2,3],[4,5,6,7]];
 const bandOf=(m,l)=>m.bands.findIndex(b=>b.includes(l));
-function lvlName(m,l){l=l||Stats.level(m.id);if(!m.bands)return`Level ${l}`;const b=bandOf(m,l),B=m.bands[b];return MODES[b]+(B.length>1?`, step ${B.indexOf(l)+1} of ${B.length}`:'')}
+function lvlName(m,l){l=l||Stats.level(m.id);if(m===MYC)return`My chords, step ${l}`;if(!m.bands)return`Level ${l}`;const b=bandOf(m,l),B=m.bands[b];return MODES[b]+(B.length>1?`, step ${B.indexOf(l)+1} of ${B.length}`:'')}
 const KEYOPT=KEYN.map((k,i)=>[i,k]),ALLK=KEYOPT.map(k=>k[0]),DEGOPT=DEG.map((d,i)=>[i,d]);
 const fKeys={k:'key',label:'Keys',multi:1,min:1,opts:KEYOPT,picks:[['All keys',{key:ALLK}],['C only',{key:[0]}]]};
 const fHome={k:'home',label:'Home chord',opts:[['maj','Major'],['min','Minor']]};
@@ -1851,16 +1853,19 @@ function genLine(deg,len,step){if(len===1)return[rand(deg)];const P=[];for(let o
 /* ---- mode buttons and the settings panel, shown inside the trainer ---- */
 Object.assign(Trainer.prototype,{
  cust(){return!this.session&&isCustom(this.mod)},
- modes(){const box=$('tModes'),m=this.mod;$('tLevelBox').style.display=m.bands?'none':'';$('tGear').style.display=m.custom&&!this.session?'':'none';if(!m.bands){box.innerHTML='';$('tNow').innerHTML='';return}
+ modes(){const box=$('tModes'),mine=this.mod===MYC,m=mine&&!this.session?CHQ:this.mod;$('tLevelBox').style.display=m.bands||mine?'none':'';$('tGear').style.display=m.custom&&!this.session?'':'none';
+  const now=()=>{const l=Stats.level('myc'),K=learning();$('tNow').innerHTML=`<div class="tmy"><span>${MYC.levels[l-1]}</span> <label class="small muted">Step <select id="tStep">${MYC.levels.map((_,i)=>`<option value="${i+1}" ${i+1===l?'selected':''}>${i+1} of ${MYC.levels.length}</option>`).join('')}</select></label>${this.session?'':' <button class="btn small" id="tMine">Change my chords</button>'}</div><div class="small muted">Learning ${K.map(tName).join(', ')}. You move up when 9 of your last 10 are right.</div>`;$('tStep').onchange=e=>{e.target.blur();Stats.setLevel('myc',+e.target.value);this.newItem()};if($('tMine'))$('tMine').onclick=()=>go('chords')};
+  if(mine&&this.session){box.innerHTML='';return now()}if(!m.bands){box.innerHTML='';$('tNow').innerHTML='';return}
   const x=Stats.mod(m.id),l=x.level,b=bandOf(m,l),cu=this.cust(),B=m.bands[b];x.at=x.at||{};x.at[b]=l;
-  box.innerHTML=MODES.map((n,i)=>`<button class="btn small ${!cu&&i===b?'csel':''}" aria-pressed="${!cu&&i===b}" data-m="${i}">${n}</button>`).join('')+(m.custom&&!this.session?`<button class="btn small ${cu?'csel':''}" aria-pressed="${cu}" data-m="c">Custom</button>`:'');
+  box.innerHTML=MODES.map((n,i)=>`<button class="btn small ${!cu&&!mine&&i===b?'csel':''}" aria-pressed="${!cu&&!mine&&i===b}" data-m="${i}">${n}</button>`).join('')+(m===CHQ&&!this.session&&!G()?`<button class="btn small ${mine?'csel':''}" aria-pressed="${mine}" data-m="my">My chords</button>`:'')+(m.custom&&!this.session?`<button class="btn small ${cu?'csel':''}" aria-pressed="${cu}" data-m="c">Custom</button>`:'');
   $('tGear').classList.toggle('csel',!!this.open);$('tSet').classList.toggle('editing',!!this.open&&this.cust());
-  $('tNow').innerHTML=cu?`<div>${m.custom.sum(cfgOf(m)).filter(Boolean).join(' · ')}</div><div class="small muted">Stays as you set it. Scores are kept apart from your regular level.</div>`
+  if(mine)now();else $('tNow').innerHTML=cu?`<div>${m.custom.sum(cfgOf(m)).filter(Boolean).join(' · ')}</div><div class="small muted">Stays as you set it. Scores are kept apart from your regular level.</div>`
    :`<div>${m.levels[l-1]}${B.length>1?` <label class="small muted" style="margin-left:8px">Step <select id="tStep">${B.map((v,i)=>`<option value="${v}" ${v===l?'selected':''}>${i+1} of ${B.length}</option>`).join('')}</select></label>`:''}</div><div class="small muted">You move up when 9 of your last 10 are right.</div>`;
-  if($('tStep'))$('tStep').onchange=e=>{e.target.blur();Stats.setLevel(m.id,+e.target.value);this.newItem()};
+  if(!mine&&$('tStep'))$('tStep').onchange=e=>{e.target.blur();Stats.setLevel(m.id,+e.target.value);this.newItem()};
   box.querySelectorAll('[data-m]').forEach(e=>e.onclick=()=>this.setMode(e.dataset.m))},
- setMode(v){const m=this.mod,x=Stats.mod(m.id);if(v==='c'){if(x.mode!=='custom')this.tally={c:0,n:0};x.mode='custom';save();this.open=true;return this.newItem()}
-  const was=this.cust();this.open=false;x.mode=null;if(was)this.tally={c:0,n:0};if(bandOf(m,x.level)!==+v)Stats.setLevel(m.id,(x.at&&x.at[v])||m.bands[v][0]);else if(!was)return;save();this.newItem()},
+ setMode(v){const mine=this.mod===MYC;if(v==='my'){if(mine)return;if(!learning().length)return go('myc');const x=Stats.mod('chq');this.open=false;x.mode='mine';this.tally={c:0,n:0};save();return this.newItem()}if(mine)this.mod=CHQ;
+  const m=this.mod,x=Stats.mod(m.id);if(v==='c'){if(x.mode!=='custom')this.tally={c:0,n:0};x.mode='custom';save();this.open=true;return this.newItem()}
+  const was=this.cust()||mine;this.open=false;x.mode=null;if(was)this.tally={c:0,n:0};if(bandOf(m,x.level)!==+v)Stats.setLevel(m.id,(x.at&&x.at[v])||m.bands[v][0]);else if(!was)return;save();this.newItem()},
  gear(){const x=Stats.mod(this.mod.id);if(!this.cust())return this.setMode('c');this.open=!this.open;this.newItem()},
  panel(msg){const m=this.mod,c=cfgOf(m),F=m.custom.fields;this.modes();const bt=(f,o,on)=>`<button class="btn small ${on?'csel':''}" aria-pressed="${on}" data-f="${f.k}" data-i="${f.opts.indexOf(o)}">${o[1]}</button>`;
   $('tSet').innerHTML=F.map((f,fi)=>`<div class="cfield"><b>${f.label}</b>${f.note?`<div class="small muted">${f.note}</div>`:''}${f.groups?f.groups.map(([g,ids],gi)=>`<div class="cgroup" style="margin:6px 0"><button class="btn small ${ids.every(v=>c[f.k].includes(v))?'csel':''}" data-g="${fi},${gi}">${g}</button><div class="row">${f.opts.filter(o=>ids.includes(o[0])).map(o=>bt(f,o,c[f.k].includes(o[0]))).join('')}</div></div>`).join(''):`<div class="row">${f.opts.map(o=>bt(f,o,f.multi?c[f.k].includes(o[0]):c[f.k]===o[0])).join('')}</div>`}
@@ -1878,7 +1883,7 @@ Object.assign(Trainer.prototype,{
 const GHIDE=['rhy','myc','moves','chords','warmup','tech'];
 const noMidiPhone=()=>isPhone()&&Input.status==='unsupported';
 const hidden=v=>G()?GHIDE.includes(v):(noMidiPhone()&&['warmup','tech'].includes(v));
-const playList=()=>trainList().filter(m=>!hidden(m.id));
+const playList=()=>TRAIN.filter(m=>!hidden(m.id));
 function refreshNav(){document.body.classList.toggle('phone',isPhone());document.body.classList.toggle('guitar',G());
  let sep=null,any=false;const end=()=>{if(sep)sep.style.display=any?'':'none'};
  [...$('nav').querySelectorAll('.sep,button')].forEach(b=>{if(b.classList.contains('sep')){end();sep=b;any=false;return}const v=b.dataset.view;if(!v)return;const h=hidden(v);b.style.display=h?'none':'';if(!h)any=true;if(v==='setup')b.title=G()?'Setup & guitar check':'Setup & piano check'});end();Tabs.draw();
@@ -3570,13 +3575,13 @@ Object.defineProperties(FlowPage.prototype,Object.getOwnPropertyDescriptors(SitI
 /* ================= VIEWS ================= */
 const App={view:null,trainer:null,unsubs:[]};
 function go(view,arg){
- menu(false);KM=false;if(hidden(view))view='today';Awake.set(!['today','progress','setup'].includes(view));
+ menu(false);KM=false;if(hidden(view))view='today';/* My chords lives in Chord Quality now */const nomine=view==='myc'&&!learning().length;if(view==='myc'){if(nomine)view='chords';else{Stats.mod('chq').mode='mine';save();view='chq'}}Awake.set(!['today','progress','setup'].includes(view));
  if(App.trainer){App.trainer.destroy();App.trainer=null}App.unsubs.forEach(f=>f());App.unsubs=[];App.view=view;setKey(null);Mix.at({flow:'Backing track',tech:'Click',warmup:'Click'}[view]||'');
  Tabs.mark(view==='flow'?FlowNav.key():view==='melody'?'harm':MVMODS.some(m=>m.id===view)?'moves':view);
  const main=$('main');main.scrollTop=0;
  if(view==='today')renderToday(main);else if(view==='setup')(G()?renderGuitarSetup:renderSetup)(main);else if(view==='progress')renderProgress(main);
  else if(view==='session'){const s=new Session(S.sessionMin);App.trainer=new Trainer(main,HOME,s);s.next()}
- else if(view==='chords'||(view==='myc'&&!learning().length)){App.trainer=new ChordsPage(main);if(view==='myc')toast('Mark a chord as learning first, then it shows up here')}
+ else if(view==='chords'){App.trainer=new ChordsPage(main);if(nomine)toast('Mark a chord as learning here first. Then My chords in Chord Quality can quiz you on it')}
  else if(view==='moves')App.trainer=new MovesPage(main,arg);
  else if(view==='harm'||view==='reharm')App.trainer=new CreatePage(main,view);
  else if(view==='melody')App.trainer=new MelodyPage(main,arg);
@@ -3594,7 +3599,7 @@ function renderToday(main){
   <button class="btn primary" id="sGo">▶ Start today's session</button></div><p class="small">${midiMsg}</p></div>${hidden('warmup')?'':techToday()}${hidden('moves')?'':movesToday()}
   <div class="grid">${playList().map((m,i)=>{const a=Stats.acc(m.id);return`<div class="tile"><div class="eyebrow">${i+1} · ${lvlName(m)}</div><h3 style="margin:0">${m.title}</h3>
    <div class="muted small">${m.levels[Stats.level(m.id)-1]}</div><div class="bar"><i style="width:${a==null?0:Math.round(a*100)}%"></i></div>
-   <div class="row"><span class="muted small">${a==null?'Not started':Math.round(a*100)+'% recent'}${isCustom(m)?' · Custom on':''}</span><span class="spacer"></span><button class="btn small" onclick="go('${m.id}')">Train</button></div></div>`}).join('')}</div>
+   <div class="row"><span class="muted small">${a==null?'Not started':Math.round(a*100)+'% recent'}${isCustom(m)?' · Custom on':''}</span><span class="spacer"></span>${m===CHQ&&!G()&&learning().length?`<button class="btn small" onclick="go('myc')">My chords</button>`:''}<button class="btn small" onclick="${m===CHQ&&mineOn()?"Stats.mod('chq').mode=null;":''}go('${m.id}')">Train</button></div></div>`}).join('')}</div>
   <div class="card"><h3>Create</h3><p class="muted">Put chords under a melody, find richer ones that say more, play freely over a band, or write down a song by ear. There's no score here.</p><div class="row"><button class="btn small" onclick="go('harm')">Harmonize</button><button class="btn small" onclick="go('reharm')">Reharmonize</button><button class="btn small" onclick="go('flow')">Flow</button><button class="btn small" onclick="go('trans')">Transcribe</button></div></div>
   <div class="card"><h3>The method</h3><ol class="muted">
    <li><b>Home first.</b> Everything you hear is heard relative to home. Find it before anything else.</li>
