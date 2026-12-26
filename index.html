@@ -26,6 +26,9 @@ header{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:
 .wrap{display:flex;flex:1;min-height:0}
 nav{width:212px;flex:none;border-right:1px solid var(--line);padding:12px 8px;overflow:auto;background:var(--panel)}
 nav button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--muted);padding:6px 12px;border-radius:8px;font:inherit;cursor:pointer}
+nav .two{display:flex}#tabs{display:none}button.logo{background:none;border:0;padding:0;font-family:inherit;color:inherit;cursor:pointer}
+@media(max-height:1040px){body:not(.phone) nav{padding:8px}body:not(.phone) nav button{padding:3px 12px}body:not(.phone) nav .sep{padding:8px 12px 2px}}
+@media(max-height:900px){body:not(.phone) nav{padding:4px 8px}body:not(.phone) nav button{padding:0 12px;font-size:14px;line-height:21px}body:not(.phone) nav .sep{padding:4px 12px 0;font-size:10.5px;line-height:15px}}
 nav button:hover{background:var(--panel2);color:var(--text)}
 nav button.active{background:var(--panel2);color:var(--text);box-shadow:inset 3px 0 0 var(--acc)}
 nav .sep{font-size:11px;text-transform:uppercase;letter-spacing:1.2px;color:#5d6470;padding:14px 12px 4px}
@@ -118,7 +121,7 @@ button,select,label{touch-action:manipulation}html{-webkit-text-size-adjust:100%
 .phone #menuBtn{display:block}.phone #midiPill,.phone #volBox,.phone #instBtn span,.phone kbd{display:none}.phone .btn{min-height:44px}.phone .btn.small{min-height:40px;font-size:14px}.phone select{min-height:40px;font-size:16px}
 .phone .pill{font-size:12px;padding:3px 9px}.phone .logo{font-size:16px}
 .phone nav{position:fixed;z-index:40;top:0;bottom:0;left:0;width:min(280px,82vw);transform:translateX(-102%);visibility:hidden;transition:transform .2s,visibility .2s;padding:max(14px,env(safe-area-inset-top)) 10px 24px max(10px,env(safe-area-inset-left))}
-.phone nav button{padding:10px 14px;font-size:16px}.phone.menu nav{transform:none;visibility:visible}#shade{display:none}.phone.menu #shade{display:block;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:35}
+.phone nav button{padding:10px 14px;font-size:16px}.phone #tabs{display:block;position:relative;z-index:30;flex:none;background:var(--panel);border-bottom:1px solid var(--line)}.tabr{display:flex}.tabr button{flex:1;min-height:40px;background:none;border:0;border-bottom:2px solid transparent;color:var(--muted);font:inherit;font-size:15px;padding:4px 2px}.tabr button.active{color:var(--acc);border-bottom-color:var(--acc);font-weight:600}#tabS{position:absolute;left:0;right:0;top:100%;max-height:calc(100dvh - 130px);overflow:auto;background:var(--panel);border-bottom:1px solid var(--line);box-shadow:0 14px 30px rgba(0,0,0,.5);padding:6px}#tabS[hidden]{display:none}#tabS button{display:block;width:100%;min-height:44px;text-align:left;background:none;border:1px solid transparent;border-radius:8px;color:var(--text);font:inherit;font-size:16px;padding:8px 12px}#tabS button.active{border-color:var(--acc);color:var(--acc)}.phone .card:has(#cqB){padding-top:8px}.phone .card:has(#cqB) .eyebrow{display:none}.phone .card:has(#cqB) h2{margin:0}.phone #tBody:has(#cqB) .ans{min-height:40px!important;font-size:14px;line-height:1.15;padding:2px 4px!important}.phone .card:has(#cqB) .controls{padding-top:6px}.phone header{border-bottom:0!important;padding-top:max(4px,env(safe-area-inset-top))!important;padding-bottom:2px!important}.phone.menu nav{transform:none;visibility:visible}#shade{display:none}.phone.menu #shade{display:block;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:35}
 .phone main{padding:12px max(10px,env(safe-area-inset-right)) 12px max(10px,env(safe-area-inset-left));-webkit-overflow-scrolling:touch}.phone .card{padding:16px 15px;border-radius:12px;margin-bottom:12px}
 .phone .big{font-size:36px}.phone .prompt{font-size:18px;margin-top:12px}.phone .answers{display:grid;grid-template-columns:1fr 1fr}.phone .btn.ans{min-width:0;min-height:52px;padding:8px 6px}
 .phone #tBody .controls{position:sticky;bottom:-12px;background:var(--panel);margin:14px -15px -16px;padding:9px 12px 10px;border-radius:0 0 12px 12px;z-index:5;gap:6px}.phone #tBody .controls .spacer{display:none}.phone #tBody .controls .btn{flex:1 1 auto;padding:8px 6px;font-size:14.5px;white-space:nowrap}.phone .controls #tScore{order:9;width:100%;text-align:center;font-size:12px;line-height:1.2}
@@ -176,7 +179,7 @@ html:has(.phone){touch-action:pan-x pan-y}.phone main *,.phone nav *,.phone head
 <body>
 <header>
   <button class="btn small" id="menuBtn" aria-label="Menu">☰</button>
-  <div class="logo">Ear<span>Lab</span></div>
+  <button class="logo" id="logoBtn" title="Today">Ear<span>Lab</span></button>
   <span class="pill click" id="midiPill" title="Open setup">MIDI: not started</span>
   <span class="pill" id="keyPill">Key: —</span>
   <span class="spacer"></span>
@@ -186,33 +189,39 @@ html:has(.phone){touch-action:pan-x pan-y}.phone main *,.phone nav *,.phone head
   <label class="small muted" id="volBox">Vol <input type="range" id="vol" min="0" max="1" step="0.01" value="0.8" style="width:90px;vertical-align:middle"></label>
 </header>
 <div id="mixPop" role="group" aria-label="Volumes" style="display:none"></div>
+<div id="tabs"><div class="tabr" role="group" aria-label="Menu"></div><div id="tabS" hidden></div></div>
 <div class="wrap">
   <nav id="nav">
     <button data-view="today">Today</button>
     <button data-view="session">▶ Daily session</button>
-    <div class="sep">Train</div>
-    <button data-view="home" data-t="Find Home">1 · Find Home</button>
-    <button data-view="fol" data-t="Follow One">2 · Follow One</button>
-    <button data-view="aud" data-t="Audiation">3 · Audiation</button>
-    <button data-view="phr" data-t="Phrases">4 · Phrases</button>
-    <button data-view="bass" data-t="Bass Roots">5 · Bass Roots</button>
-    <button data-view="rhy" data-t="Rhythm &amp; Time">6 · Rhythm &amp; Time</button>
-    <button data-view="chq" data-t="Chord Quality">7 · Chord Quality</button>
-    <button data-view="myc" data-t="My Chords by Ear">8 · My Chords by Ear</button>
-    <button data-view="moves" data-t="Chord Moves">9 · Chord Moves</button>
-    <div class="sep">Create</div>
-    <button data-view="harm">Harmonize</button>
-    <button data-view="reharm">Reharmonize</button>
-    <button data-view="flow">Flow</button>
+    <div class="sep" data-g="Play">Play</div>
+    <button data-view="flow" data-nav="flow">Flow</button>
+    <button data-view="flow" data-nav="sit">Sit in by ear</button>
+    <button data-view="flow" data-nav="groove">Groove</button>
+    <div class="sep" data-g="Songs">Songs</div>
     <button data-view="trans">Transcribe</button>
-    <div class="sep">Chords</div>
-    <button data-view="chords">Chord library</button>
-    <div class="sep">Hands</div>
+    <button data-view="flow" data-nav="whole">Whole songs</button>
+    <div class="sep" data-g="Train">Train</div>
+    <button data-view="home">Find Home</button>
+    <button data-view="fol">Follow One</button>
+    <button data-view="aud">Audiation</button>
+    <button data-view="phr">Phrases</button>
+    <button data-view="bass">Bass Roots</button>
+    <button data-view="rhy">Rhythm &amp; Time</button>
+    <button data-view="chq">Chord Quality</button>
+    <button data-view="myc">My Chords by Ear</button>
+    <button data-view="moves">Chord Moves</button>
     <button data-view="warmup">▶ Technique warm-up</button>
     <button data-view="tech">Technique exercises</button>
+    <div class="sep" data-g="Tools">Tools</div>
+    <button data-view="chords">Chord library</button>
+    <button data-view="harm">Harmonize</button>
+    <button data-view="reharm">Reharmonize</button>
     <div class="sep">You</div>
+    <div class="two">
     <button data-view="progress">Progress</button>
-    <button data-view="setup">Setup &amp; piano check</button>
+    <button data-view="setup">Setup</button>
+    </div>
   </nav>
   <div id="shade"></div>
   <main id="main"></main>
@@ -1851,9 +1860,9 @@ const GHIDE=['rhy','myc','moves','chords','warmup','tech'];
 const noMidiPhone=()=>isPhone()&&Input.status==='unsupported';
 const hidden=v=>G()?GHIDE.includes(v):(noMidiPhone()&&['warmup','tech'].includes(v));
 const playList=()=>trainList().filter(m=>!hidden(m.id));
-function refreshNav(){let n=0;document.body.classList.toggle('phone',isPhone());document.body.classList.toggle('guitar',G());
+function refreshNav(){document.body.classList.toggle('phone',isPhone());document.body.classList.toggle('guitar',G());
  let sep=null,any=false;const end=()=>{if(sep)sep.style.display=any?'':'none'};
- [...$('nav').children].forEach(b=>{if(b.classList.contains('sep')){end();sep=b;any=false;return}const v=b.dataset.view;if(!v)return;const h=hidden(v);b.style.display=h?'none':'';if(!h)any=true;if(v==='setup')b.textContent=G()?'Setup & guitar check':'Setup & piano check';if(b.dataset.t){if(!h)n++;b.textContent=n+' · '+b.dataset.t}});end();
+ [...$('nav').querySelectorAll('.sep,button')].forEach(b=>{if(b.classList.contains('sep')){end();sep=b;any=false;return}const v=b.dataset.view;if(!v)return;const h=hidden(v);b.style.display=h?'none':'';if(!h)any=true;if(v==='setup')b.title=G()?'Setup & guitar check':'Setup & piano check'});end();Tabs.draw();
  $('instBtn').innerHTML=(G()?'🎸<span> Guitar</span>':'🎹<span> Piano</span>');$('instBtn').title='Switch to '+(G()?'piano':'guitar');
  document.querySelectorAll('[data-inst]').forEach(b=>{const on=b.dataset.inst===S.inst;b.classList.toggle('csel',on);b.setAttribute('aria-pressed',on)});
  $('startTip').innerHTML=G()?'Your '+(isPhone()?'phone':'browser')+' will ask to use the microphone. Choose <b>Allow</b>, so the app can hear your guitar. Nothing is recorded or sent anywhere.'
@@ -1862,7 +1871,25 @@ function refreshNav(){let n=0;document.body.classList.toggle('phone',isPhone());
 function setInst(v,quiet){if(S.inst===v)return;S.inst=v;save();if(audio.ctx)audio.stopAll();Mic.stop();Mic.denied=false;Kbd.targets.clear();Kbd.held={};refreshNav();Kbd.build();if(quiet)return;
  toast(v==='guitar'?'Guitar: the app listens through the mic':'Piano: play the keys');if(v==='guitar')Mic.start().catch(()=>{Mic.denied=true;Mic.label()});
  go(App.view&&!hidden(App.view)?App.view:'today')}
-function menu(open){document.body.classList.toggle('menu',open)}
+function menu(open){document.body.classList.toggle('menu',open);Tabs.open(null)}
+/* on a phone the four groups of the menu are tabs under the top bar. A tab opens its list, and the list opens the page. */
+const Tabs={on:null,cur:'',
+ groups(){const o=[];let g=null;$('nav').querySelectorAll('.sep,button').forEach(b=>{if(b.classList.contains('sep')){g=b.dataset.g?{n:b.dataset.g,L:[]}:null;if(g)o.push(g)}else if(g&&b.style.display!=='none')g.L.push(b)});return o.filter(g=>g.L.length)},
+ draw(){const e=document.querySelector('#tabs .tabr');e.innerHTML='';this.groups().forEach(g=>{const b=document.createElement('button');b.textContent=g.n;b.dataset.tab=g.n;b.onclick=()=>this.open(this.on===g.n?null:g.n);e.appendChild(b)});this.mark()},
+ open(n){this.on=n;const s=$('tabS'),g=n&&this.groups().find(g=>g.n===n);s.hidden=!g;s.innerHTML='';if(g)g.L.forEach(x=>{const b=document.createElement('button');b.textContent=x.textContent;b.dataset.nav=this.key(x);b.onclick=()=>x.onclick();s.appendChild(b)});this.mark()},
+ key(b){return b.dataset.nav||b.dataset.view},
+ mark(k){if(k!=null)this.cur=k;const c=this.cur;$('nav').querySelectorAll('button').forEach(b=>{const on=this.key(b)===c;b.classList.toggle('active',on);on?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')});$('tabS').querySelectorAll('button').forEach(b=>b.classList.toggle('active',b.dataset.nav===c));const G=this.groups();document.querySelectorAll('#tabs [data-tab]').forEach(b=>{const g=G.find(g=>g.n===b.dataset.tab);b.classList.toggle('active',this.on?this.on===g.n:g.L.some(x=>this.key(x)===c));b.setAttribute('aria-expanded',this.on===g.n)})}};
+/* Flow, Sit in, Groove and Whole songs are one page, opened four ways */
+const FlowNav={
+ key(){const f=FL();return f.mode==='sit'?'sit':flowLoop().form?'whole':f.nk==='groove'?'groove':'flow'},
+ /* called whenever the page is drawn: plain playing is remembered, so Flow brings it back */
+ seen(){if(App.view!=='flow')return;const f=FL();if(f.nk==='groove'&&feelId()==='pop'&&f.rhy==null&&f.mode!=='sit'&&!flowLoop().form)f.nk='flow';const k=this.key(),z={mode:f.mode,loop:f.loop,feel:f.feel,rhy:f.rhy};if(k==='flow')f.pl=z;else if(k==='groove')f.gr=z;else if(k==='whole')f.ws=z;Tabs.mark(k)},
+ set(k){const f=FL(),now=this.key(),put=z=>{['mode','loop','feel','rhy'].forEach(n=>{f[n]=z[n]})};if(k===now)return;const pl=f.pl||{mode:'solo',loop:'pop',feel:f.mode==='sit'?f.feel:'pop',rhy:null};
+  if(k==='sit')f.mode='sit';
+  else if(k==='flow'){f.nk='flow';put(pl)}
+  else if(k==='groove'){f.nk='groove';put(f.gr||{mode:'comp',loop:pl.loop,feel:'swing',rhy:0})}
+  else if(f.ws)put(f.ws);else{const s=FSONGS[0];put({mode:pl.mode==='jam'?'jam':'comp',loop:s.id,feel:s.feel,rhy:null})}
+  save()}};
 
 /* ================= SETUP FOR GUITAR ================= */
 function renderGuitarSetup(main){
@@ -3395,7 +3422,7 @@ const SitIn={
 };
 
 class FlowPage{
- constructor(el,arg){this.el=el;if(arg)FL().loop=arg;this.on=false;this.rep=null;this.take=null;this.sustain=true;const u1=Bus.on('noteoff',e=>{const x=this.on&&this.log.filter(r=>r.m===e.note&&r.off==null).pop();if(x)x.off=Math.max(x.on+1,e.time-x.cal)}),u2=Bus.on('pedal',(d,t)=>{if(this.on)this.ped.push({t:(t||performance.now())-S.calib,d})});this.un=()=>{u1();u2()};this.render()}
+ constructor(el,arg){this.el=el;if(arg){const f=FL();f.loop=arg;if(f.mode==='sit')f.mode=(f.pl||{}).mode||'solo'}this.on=false;this.rep=null;this.take=null;this.sustain=true;const u1=Bus.on('noteoff',e=>{const x=this.on&&this.log.filter(r=>r.m===e.note&&r.off==null).pop();if(x)x.off=Math.max(x.on+1,e.time-x.cal)}),u2=Bus.on('pedal',(d,t)=>{if(this.on)this.ped.push({t:(t||performance.now())-S.calib,d})});this.un=()=>{u1();u2()};this.render()}
  get mode(){return flowMode()} get bassOn(){return FL().bass!==false} get tips(){return this.mode==='comp'?CTIPS:this.mode==='jam'?JTIPS.filter(t=>t.bass==null||t.bass===this.bassOn):FTIPS}
  /* what to try next is remembered for each way of playing */
  get mem(){const f=FL();if(this.mode==='solo')return f;f.m=f.m&&typeof f.m==='object'?f.m:{};return f.m[this.mode]=f.m[this.mode]||{}}
@@ -3458,7 +3485,7 @@ class FlowPage{
   $('flRep').innerHTML=this.on||this.back||!r?'':r.short?`<p class="muted">${r.one&&!G()?`I only heard your ${r.one==='R'?'left':'right'} hand. Play chords below ${keyName(this.split)} and a melody above it, and you\'ll get a tip here.`:G()?'I can\'t hear a guitar while the band plays, so tips only come from the pads and frets.':'Play a few more notes over at least two bars, and you\'ll get a tip here.'}</p>`
    :`<div class="feedback show good">${r.song?`<div class="fform res">${r.song.out.map(x=>`<span class="${x.q==null?'':x.q<0.62?'lost':'held'}">${x.q==null?'':x.q<0.62?'✗ ':'✓ '}${x.n}</span>`).join('')}</div>`:''}<b>${r.done?'You did it':'What worked'}</b><p>${r.good}</p><b style="color:var(--acc)">Try next${this.mode==='jam'&&r.tip.h?' · '+r.tip.h.toLowerCase():''}</b><p style="margin-bottom:0">${r.tip.tip}</p></div>${r.both?'<p class="small muted" style="margin-top:8px">You played chords too. In Jam the band leaves them to you, and the tips cover both hands.</p>':''}`;
   $('flBack').style.display=this.take&&!this.on?'':'none';$('flBack').textContent=this.back?'■ Stop':'↻ Hear it back'}
- render(){KM=!!this.l.min;const f=FL(),l=this.l,M=myLoops(),TL=trLoops(),op=z=>`<option value="${z.id}" ${z.id===l.id?'selected':''}>${esc(z.name)}</option>`;if(!this.sit){f.loop=l.id;setKey(this.key,keyN(this.key,l.min)+(l.min?' minor':''))}
+ render(){FlowNav.seen();KM=!!this.l.min;const f=FL(),l=this.l,M=myLoops(),TL=trLoops(),op=z=>`<option value="${z.id}" ${z.id===l.id?'selected':''}>${esc(z.name)}</option>`;if(!this.sit){f.loop=l.id;setKey(this.key,keyN(this.key,l.min)+(l.min?' minor':''))}
   this.el.innerHTML=`<div class="card flow"><div class="row ctabs"><button class="btn small" data-go="harm">Harmonize</button><button class="btn small" data-go="reharm">Reharmonize</button><button class="btn small csel">Flow</button><button class="btn small" data-go="trans">Transcribe</button></div>
    <div class="row flsel">${this.sit?`<label class="small muted"><span>Level </span><select id="siL" aria-label="Level">${['Easy: common chords','Medium: 7ths and minor','Hard: borrowed chords'].map((n,i)=>`<option value="${i}" ${i===f.lv?'selected':''}>${n}</option>`).join('')}</select></label>`:`<label class="small muted"><span>Chords </span><select id="flLoop" aria-label="Chords">${M.length?`<optgroup label="My versions">${M.map(op).join('')}</optgroup>`:''}<optgroup label="Four bars, over and over">${LOOPS.map(op).join('')}</optgroup><optgroup label="Whole songs">${FSONGS.map(z=>op({...z,name:((f.sung||{})[z.id]?'✓ ':'')+z.name})).join('')}</optgroup>${TL.length?`<optgroup label="From Transcribe">${TL.map(op).join('')}</optgroup>`:''}</select></label>
    <label class="small muted"><span>Key </span><select id="flKey" aria-label="Key">${KEYN.map((n,i)=>`<option value="${i}" ${i===this.key?'selected':''}>${keyN(i,l.min)}${l.min?' minor':''}</option>`).join('')}</select></label>`}
@@ -3490,7 +3517,7 @@ const App={view:null,trainer:null,unsubs:[]};
 function go(view,arg){
  menu(false);KM=false;if(hidden(view))view='today';Awake.set(!['today','progress','setup'].includes(view));
  if(App.trainer){App.trainer.destroy();App.trainer=null}App.unsubs.forEach(f=>f());App.unsubs=[];App.view=view;setKey(null);Mix.at({flow:'Backing track',tech:'Click',warmup:'Click'}[view]||'');
- document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===(view==='melody'?'harm':MVMODS.some(m=>m.id===view)?'moves':view)));
+ Tabs.mark(view==='flow'?FlowNav.key():view==='melody'?'harm':MVMODS.some(m=>m.id===view)?'moves':view);
  const main=$('main');main.scrollTop=0;
  if(view==='today')renderToday(main);else if(view==='setup')(G()?renderGuitarSetup:renderSetup)(main);else if(view==='progress')renderProgress(main);
  else if(view==='session'){const s=new Session(S.sessionMin);App.trainer=new Trainer(main,HOME,s);s.next()}
@@ -3574,7 +3601,8 @@ function renderSetup(main){
 /* ================= BOOT ================= */
 Kbd.touch();refreshNav();Kbd.build();midiPill();
 Bus.on('note',e=>{if(Cal.on&&Cal.who!==App.trainer)Cal.stop();if(App.trainer&&!Cal.on)App.trainer.onNote(e)});Bus.on('sung',e=>{if(App.trainer)App.trainer.onSung(e)});
-document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{audio.resume();go(b.dataset.view)});
+document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{audio.resume();if(b.dataset.nav){if(App.trainer){App.trainer.destroy();App.trainer=null}FlowNav.set(b.dataset.nav)}go(b.dataset.view)});
+$('logoBtn').onclick=()=>go('today');document.addEventListener('pointerdown',e=>{if(Tabs.on&&!e.target.closest('#tabs'))Tabs.open(null)},true);
 $('midiPill').onclick=()=>go('setup');
 $('vol').value=S.vol;$('vol').oninput=e=>{S.vol=+e.target.value;if(audio.master)audio.master.gain.value=S.vol;save()};
 $('micBtn').onclick=async()=>{if(Mic.on)Mic.stop();else{try{await Mic.start();toast(G()?'Mic on. Tap Replay to go again':'Mic on: sing or hum')}catch(e){Mic.denied=true;Mic.label();toast('Mic blocked: allow it in the browser')}}if($('micSt'))$('micSt').textContent=Mic.on?'on':'off'};
@@ -3599,7 +3627,7 @@ document.addEventListener('click',e=>{if(!e.isTrusted)return;if(Taps.eat){Taps.e
    such as a new question or a chord that was picked, belongs to the page's main play button. Pages with a Stop of their own keep it. */
 const Stop={key:null,pend:null,HOME:['tReplay','crPlay','mlPlay','cHear','qHear','xHear','mPlay0'],
  left(){return audio.ctx?audio.end-audio.ctx.currentTime:0},
- isPlay(b){return/^(▶|↻|Hear |Replay|One note at a time|Melody only|Original$|Play it$)/.test(b.textContent.trim())&&!b.closest('#nav')},
+ isPlay(b){return/^(▶|↻|Hear |Replay|One note at a time|Melody only|Original$|Play it$)/.test(b.textContent.trim())&&!b.closest('#nav,#tabs')},
  /* a way to find the button again after the page has been drawn anew */
  name(b){if(b.id)return'#'+CSS.escape(b.id);const d=Object.keys(b.dataset);if(d.length)return'button'+d.map(k=>`[data-${k.replace(/[A-Z]/g,c=>'-'+c.toLowerCase())}="${CSS.escape(b.dataset[k])}"]`).join('');const p=b.closest('[id]');return p?`#${CSS.escape(p.id)} button:nth-child(${[...b.parentNode.children].indexOf(b)+1})`:null},
  el(){try{return this.key&&$('main').querySelector(this.key)}catch(e){return null}},
