@@ -142,7 +142,7 @@ html:has(.phone){touch-action:pan-x pan-y}.phone main *,.phone nav *,.phone head
 .phone .crsel{flex-wrap:wrap}.phone .crsel label:first-child{flex:1 1 60%}.phone .crsel .btn{flex:1}.phone .mlen{flex-wrap:nowrap;gap:6px}.phone .mlen .btn{flex:1;min-width:0;padding:5px 2px}.phone .mform{grid-template-columns:1fr 1fr}.phone .mform label:first-child{grid-column:1/-1}.phone .mform input{min-height:42px}.phone .mstrip{max-height:176px;margin-top:8px}.phone .mn{min-height:42px}
 .fbars{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0 8px}.fbar{padding:8px 3px;text-align:center;border:1px solid var(--line);border-radius:9px;background:var(--panel2);min-width:0}.fbar small{display:block;font-size:11.5px;color:var(--muted);line-height:1.2}.fbar b{font-size:17px;overflow-wrap:anywhere}.fbar.now{border-color:var(--acc);background:#3a3524;color:var(--acc)}
 .pads{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:8px 0 12px;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}.pad{height:92px;border-radius:12px;border:1px solid #39404e;background:#222733;display:flex;align-items:center;justify-content:center;font-size:21px;font-weight:650;cursor:pointer}.pad span{pointer-events:none}.pad.in{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}.pad.on{background:var(--acc);color:#1b1408}
-.flsel{margin-top:12px}.flow .say{margin:6px 0;min-height:24px}.flow #flRep p{margin:4px 0 10px}
+#sbF .ctabs{display:none}.sbar{padding-top:12px;padding-bottom:12px}.rstrip{display:flex;gap:4px;margin:10px 0 2px;max-width:640px}.rcell{flex:1;text-align:center;padding:4px 0;border-radius:6px;font-size:12px;color:var(--muted);background:var(--panel2);border:1px solid transparent}.rcell.bt{font-weight:650}.rcell.hit{background:#3a3524;color:var(--acc);border-color:var(--acc)}.rcell.now{box-shadow:0 0 0 2px #6aa9f7}.phone .flsel{display:grid;grid-template-columns:1fr 1fr}.phone .flsel label{min-width:0}.phone .flsel select{width:100%;min-width:0}body:not(.phone) .flow .pad{height:74px}.flow .flact{position:sticky;bottom:-1px;z-index:5;background:var(--panel);padding:6px 0}.phone .flsel label:has(#siL){grid-column:1/-1}.sbar>.row{flex-wrap:nowrap}.sbar .btn{white-space:nowrap}.phone .flopt{flex-wrap:wrap;gap:6px 12px}.phone .flopt .flrl{flex:1 1 100%}.phone .flopt .flrl select{flex:1;min-width:0}.phone .rstrip{gap:2px;margin:6px 0 0}.pads[hidden],.flact label[hidden]{display:none}.fbar.got{border-color:var(--good)}.sirow{gap:8px;margin:10px 0 14px}.sist{font-size:13.5px;color:var(--muted);padding:4px 10px;border-radius:99px;border:1px solid var(--line)}.sist.cur{color:var(--acc);border-color:var(--acc)}.sist.ok{color:var(--good);border-color:var(--good)}#siH{margin-left:auto}.phone .sirow{gap:6px;margin:8px 0}.phone .sist{flex:1 1 28%;text-align:center;padding:4px 2px;white-space:nowrap}.phone .sirow .btn{flex:1 1 28%;white-space:nowrap}.phone .sirow #siH{margin-left:0}.phone .flsel #siL{width:100%;min-width:0}.flsel{margin-top:12px}.flmode{margin-top:12px}.flopt{margin-top:8px;gap:16px}.flopt label{display:inline-flex;align-items:center;gap:6px}.flhand{gap:6px}.phone .flmode{gap:6px;margin-top:8px}.phone .flmode .btn{flex:1}.phone .flmode #flMd{display:none}.phone .flow .pad{height:60px}.phone .flow.running .pad{height:104px}.phone .flow .flact{position:sticky;bottom:0;z-index:5;background:var(--panel);padding:6px 0}.phone .flopt{margin-top:4px;justify-content:space-between}.phone .flow.running .flmode,.phone .flow.running .flopt{display:none}.phone .flact{flex-wrap:wrap}.phone .flhand{order:5;width:100%}.phone .flhand .btn{flex:1}.flow .say{margin:6px 0;min-height:24px}.flow #flRep p{margin:4px 0 10px}
 .wk.gt::before,.bk.gt::before{content:'';position:absolute;bottom:24px;left:50%;width:8px;height:8px;margin-left:-4px;border-radius:50%;background:#c98f1d}.bk.gt::before{bottom:9px;background:var(--acc)}.fc.gt b{box-shadow:inset 0 0 0 2px var(--acc)}
 .phone .ctabs{gap:6px;flex-wrap:nowrap}.phone .ctabs .btn{padding:5px 4px}.phone .flsel{flex-wrap:nowrap;gap:6px;margin-top:8px}.phone .flsel label span,.phone .flh{display:none}.phone .flsel label:first-child{flex:1;min-width:0}.phone #flLoop{width:100%}.phone .fbars{gap:6px;margin:8px 0 4px}.phone .fbar{padding:5px 2px}.phone .fbar b{font-size:14.5px}.phone .pads{gap:6px;margin:4px 0 8px}.phone .pad{height:70px;font-size:18px}.phone .flact{gap:8px}.phone .flact .btn{flex:1;white-space:nowrap;padding:8px 6px}
 .phone .flow.running .ctabs,.phone .flow.running .flsel{display:none}.phone .flow.running .pad{height:104px}.phone .flow.running .flact{position:sticky;bottom:0;z-index:5;background:var(--panel);padding:6px 0}.phone .flow.running #flGo{min-height:54px}.phone main .pads,.phone main .pads *{touch-action:none}
@@ -1100,18 +1100,22 @@ class Trainer{
 class Session{
  constructor(min){this.min=min;this.t0=Date.now();this.log=[];this.queue=[];this.lastMod=null}
  left(){const s=Math.max(0,this.min*60-(Date.now()-this.t0)/1000);return Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')}
- timeUp(){return Date.now()-this.t0>=this.min*60000}
+ get band(){return this.min>=15?3:2} timeUp(){return Date.now()-this.t0>=(this.min-this.band)*60000}
  pick(){if(this.queue.length)return this.queue.shift();let m;
   if(!this.lastMod)m=HOME;else{const cand=sessMods().filter(x=>x!==this.lastMod&&!hidden(x.id)&&!(G()&&x.after));const w=cand.map(x=>{const a=Stats.acc(x.id);return 0.6+(1-(a==null?0.5:a))*1.6});
    let r=Math.random()*w.reduce((a,b)=>a+b,0);m=cand[cand.length-1];for(let i=0;i<cand.length;i++){r-=w[i];if(r<=0){m=cand[i];break}}}
   this.lastMod=m;this.queue=[m];return m}
- next(){if(this.timeUp())return this.summary();App.trainer.newItem(this.pick())}
+ /* the last minutes are for using it: sitting in by ear, or a jam once that has worked before */
+ jam(){this.banded=true;App.trainer.destroy();const f=FL();this.was=f.mode||'solo';f.mode=G()?'solo':f.sat>0&&store.sessions.length%2?'jam':'sit';const end=Date.now()+this.band*60000;$('main').innerHTML=`<div class="card sbar"><div class="row"><div><div class="eyebrow">Daily session · last part</div><b>Now use it with the band</b> <span class="muted" id="sbT"></span></div><span class="spacer"></span><button class="btn" id="sbX">Finish session</button></div></div><div id="sbF"></div>`;$('main').scrollTop=0;App.trainer=new FlowPage($('sbF'));Mix.at('Backing track');$('sbX').onclick=()=>this.summary();
+  const tick=()=>{const e=$('sbT');if(!e){clearInterval(iv);this.back();return}const s=Math.ceil((end-Date.now())/1000);e.textContent=s>0?`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`:'Time\'s up. Finish the tune first if you like.'},iv=setInterval(tick,500);tick()}
+ back(){if(this.was!==undefined){FL().mode=this.was;this.was=undefined;save()}}
+ next(){if(this.timeUp())return this.banded?this.summary():this.jam();App.trainer.newItem(this.pick())}
  record(id,c){this.log.push({id,c})}
- summary(){App.trainer.destroy();App.trainer=null;const n=this.log.length,c=this.log.filter(x=>x.c).length;
+ summary(){this.back();App.trainer.destroy();App.trainer=null;const n=this.log.length,c=this.log.filter(x=>x.c).length;
   store.sessions.push({d:Date.now(),min:Math.round((Date.now()-this.t0)/60000),n,c});save();
   const rows=allMods().map(m=>{const l=this.log.filter(x=>x.id===m.id);return l.length?{m,n:l.length,c:l.filter(x=>x.c).length}:null}).filter(Boolean);
   const weak=rows.slice().sort((a,b)=>a.c/a.n-b.c/b.n)[0];
-  $('main').innerHTML=`<div class="card"><div class="eyebrow">Session complete</div><h2>${c} / ${n} correct</h2>
+  Mix.at('');$('main').innerHTML=`<div class="card"><div class="eyebrow">Session complete</div><h2>${c} / ${n} correct</h2>
    <table><tr><th>Skill</th><th>Today</th><th>Level</th></tr>${rows.map(r=>`<tr><td>${r.m.title}</td><td>${r.c}/${r.n}</td><td>${lvlName(r.m)}</td></tr>`).join('')}</table>
    ${weak?`<p style="margin-top:14px">Weakest today: <b>${weak.m.title}</b>. Tomorrow's session will lean on it automatically.</p>`:''}
    <p class="muted small">Before you stop: put on a song you like and try to find home and the bass notes by ear for one minute. That's the real test.</p>
@@ -3080,7 +3084,7 @@ const LOOPS=[
 function myLoops(){const c=CR(),out=[];allSongs().forEach(s=>{if(!c.s[s.id])return;const x=crSong(s.id),mk=(R,tag,nm,b)=>out.push({id:`${s.id}/${tag}`,name:nm,mine:true,min:s.min,key:x.key,b:[2,3,4].includes(b)?b:s.b,bpm:Math.max(60,Math.min(120,s.bpm)),R});
   x.sv.forEach((v,i)=>{const f=fitVer(s,v);if(f.c.length)mk(f.c,i,`${s.name}, version ${i+1}`,v.b)});if(x.r&&!x.sv.some(v=>isVer(s,v,x.r))&&x.o&&x.r.join()!==x.o.join())mk(x.r,'now',`${s.name}, not saved yet`)});return out}
 function FL(){const c=CR(),f=c.fl=c.fl&&typeof c.fl==='object'?c.fl:{};if(typeof f.guide!=='boolean')f.guide=true;f.keys=f.keys&&typeof f.keys==='object'?f.keys:{};f.sp=[-1,0,1].includes(f.sp)?f.sp:0;f.n=f.n>0?f.n:0;return f}
-const flowLoop=()=>{const f=FL();return LOOPS.concat(myLoops()).find(l=>l.id===f.loop)||LOOPS[0]};
+const flowLoop=()=>{const f=FL();if(f.mode==='sit')return sitTune();return LOOPS.concat(myLoops()).find(l=>l.id===f.loop)||LOOPS[0]};
 const SCALE=l=>l.min?[0,2,3,5,7,8,10]:MAJ;
 const PENTA=l=>l.min?[0,3,5,7,10]:[0,2,4,7,9];
 const chordPcs=(x,key)=>{const q=ch(x);return q.c.f.map(t=>pc(key+q.o+TONE[t]))};
@@ -3097,19 +3101,51 @@ Object.assign(audio,{
  pad(ms,t,d,bus,v=1){const c=this.ctx,g=c.createGain(),f=c.createBiquadFilter();f.type='lowpass';f.frequency.value=1100;f.connect(g);g.connect(bus);const p=0.026*v;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(p,t+0.22);g.gain.setValueAtTime(p,t+Math.max(0.25,d-0.1));g.gain.linearRampToValueAtTime(0,t+d+0.25);
   ms.forEach((m,i)=>{const o=c.createOscillator();o.type='sawtooth';o.frequency.value=mtof(m);o.detune.value=i%2?6:-6;o.connect(f);o.start(t);o.stop(t+d+0.3)})},
  thump(t,bus,v){this.kick(t,bus,v);/* the tap at the front is what a phone speaker can play */this.noiseHit(t,bus,{type:'bandpass',freq:1500,q:0.8,dur:0.018,gain:0.35*v})}});
-function flowBand(l,key){const s={b:l.b,bars:l.R.map(()=>[]),low:true},V=crVoice(s,l.R,key),N=l.R.length;
- return{V,N,mk(){const b=audio.bus();b.gain.value=0.9;const g=v=>{const x=audio.ctx.createGain();x.gain.value=v;x.connect(b);return x};return{bus:b,dr:g(0.85),ba:g(isPhone()?0.42:0.32),ke:g(1.05)}},
+/* ---- four feels. sub: where the small beats fall inside a beat. rh: chord rhythms to play against the drums, in beats. ---- */
+const FEELS={
+ pop:{n:'Pop',f:1,sub:[0,0.5],rh:[['One, and of two',[0,1.5],[1.3,2]],['Every beat',[0,1,2,3],[0.8,0.8,0.8,0.8]],['Between the beats',[0.5,1.5,2.5,3.5],[0.35,0.35,0.35,0.35]]]},
+ swing:{n:'Swing',f:1.35,sub:[0,2/3],rh:[['Charleston',[0,5/3],[1.1,0.3]],['And of two, and of four',[5/3,11/3],[0.3,0.3]],['And of one, then three',[2/3,2],[0.3,1.1]]]},
+ six:{n:'Slow 6/8',f:0.72,sub:[0,1/3,2/3],rh:[['Long and open',[0,2],[1.9,1.9]],['Every big beat',[0,1,2,3],[0.9,0.9,0.9,0.9]],['With a lift',[0,2/3,1,2,8/3,3],[0.6,0.3,0.9,0.6,0.3,0.9]]]},
+ rnb:{n:'R&amp;B',f:0.88,sub:[0,0.25,0.5,0.75],rh:[['On one, then just before three',[0,1.75],[1.5,1.8]],['Two and four',[1,3],[0.4,0.4]],['One, a little late, then a push',[0,0.75,2.5],[0.5,1.4,1.2]]]}};
+const feelId=()=>FEELS[FL().feel]?FL().feel:'pop';
+/* eighth notes lean in swing and 6/8 */
+const lean=(k,id)=>id==='swing'||id==='six'?Math.floor(k)+(Math.abs(k-Math.floor(k)-0.5)<0.02?2/3:k-Math.floor(k)):k;
+/* the nearest place in this feel where a note belongs */
+const feelSnap=(b,id)=>{const f=Math.floor(b);return FEELS[id].sub.concat(1).map(s=>f+s).sort((x,y)=>Math.abs(x-b)-Math.abs(y-b))[0]};
+const rhyOf=(id,b)=>{const r=FEELS[id].rh[FL().rhy];if(!r)return null;const K=r[1].map((s,i)=>[s,r[2][i]]).filter(z=>z[0]<b-0.01);return{n:r[0],s:K.map(z=>z[0]),d:K.map(z=>z[1])}};
+const beatName=(s)=>{const f=Math.floor(s+0.01),r=s-f;return r<0.05?`beat ${f+1}`:r<0.3?`just after beat ${f+1}`:r<0.7?`the "and" of ${f+1}`:`just before beat ${f+2}`};
+function feelDrums(id,b,n,t,bt,o,J,full,big){const at=k=>t+k*bt,S=(k,late=0)=>audio.snare(at(k)+late,o.dr);
+ if(id==='swing'){const ride=(k,g)=>audio.noiseHit(at(k)+(k?J():0),o.dr,{freq:6200,dur:0.22,gain:g});for(let k=0;k<b;k++){ride(k,k%2?0.1:0.075);if(k%2)ride(k+2/3,0.06);audio.thump(at(k),o.dr,0.16);if(k%2)audio.hat(at(k),o.dr,true)}if(full&&n%2)audio.noiseHit(at(b-4/3),o.dr,{type:'bandpass',freq:1800,q:0.8,dur:0.08,gain:0.12});if(big)[b-1,b-2/3,b-1/3].forEach(k=>audio.noiseHit(at(k),o.dr,{type:'bandpass',freq:1800,q:0.7,dur:0.12,gain:0.24}));return}
+ if(id==='six'){for(let k=0;k<b*3;k++)audio.hat(at(k/3)+(k?J():0),o.dr,k%3===0);for(let k=0;k<b;k++)if(k%2===0)audio.thump(at(k),o.dr,k?0.65:0.9);else S(k);if(full)audio.thump(at(b>2?2-1/3:b-1/3),o.dr,0.45);if(big)[2/3,1/3].forEach(k=>S(b-k));return}
+ for(let k=0;k<b*4;k++)if(k%2===0||full&&k%4===3)audio.noiseHit(at(k/4)+(k?J():0),o.dr,{freq:8200,dur:0.035,gain:k%4===2?0.085:0.05});audio.thump(at(0),o.dr,0.95);if(b>2){audio.thump(at(1.75),o.dr,0.55);audio.thump(at(2.5),o.dr,0.8)}if(full&&n%2&&b>3)audio.thump(at(3.25),o.dr,0.35);
+ for(let k=1;k<b;k+=2)S(k,0.018);if(big)audio.noiseHit(at(b-0.25),o.dr,{type:'bandpass',freq:1800,q:0.7,dur:0.1,gain:0.22})}
+/* roots on the strong beats, then a step into the next chord. Swing walks. */
+function feelBass(id,b,L,ap,x,key,full,B){const T=chordPcs(x,key),up=k=>{for(let m=L+1;m<L+12;m++)if(pc(m)===k)return m;return L},f=ch(x).c.f,r=pc(L),th=T.find(p=>[3,4,5].includes(pc(p-r))),fi=T.find(p=>[6,7,8].includes(pc(p-r)));
+ if(id==='swing'){const W=[L,th!=null?up(th):L,fi!=null?up(fi):L+12,ap];for(let k=0;k<b;k++)B(k,k===b-1&&b>1?ap:W[k],0.92,k?0.8:1);return}
+ if(id==='six'){B(0,L,b>2?1.6:1.2,1);if(b>2){B(2-1/3,L,0.3,0.6);B(2,full&&fi!=null?up(fi):L,1.3,0.85)}B(b-1/3,ap,0.3,0.65);return}
+ B(0,L,0.7,1);B(0.75,L,0.9,0.75);if(b>2)B(2.5,full&&fi!=null?up(fi):L,0.7,0.85);B(b-0.5,ap,0.45,0.6)}
+/* how the chosen chord rhythm went: which hits were there, which one was missed most, and how many were extra */
+function rhyStats(N,rh,b,bars,bt,from){const G=[];N.slice().sort((x,y)=>x.b-y.b).forEach(x=>{if(!G.length||x.b-G[G.length-1]>=0.13/bt)G.push(x.b)});const tol=Math.min(0.3,0.14/bt),used=new Set(),miss=rh.s.map(()=>0),off=[];let hit=0,all=0;
+ for(let i=from;i<bars;i++)rh.s.forEach((s,j)=>{const at=i*b+s;if(i===bars-1&&!G.some(g=>g>=at-tol))return;all++;let k=-1;G.forEach((g,q)=>{if(!used.has(q)&&Math.abs(g-at)<=tol&&(k<0||Math.abs(g-at)<Math.abs(G[k]-at)))k=q});if(k>=0){used.add(k);hit++;off.push((G[k]-at)*bt*1000)}else miss[j]++});
+ const extra=G.filter((g,q)=>g>=from*b-0.1&&!used.has(q)).length,m=off.sort((x,y)=>x-y)[off.length>>1]||0;return{hit,all,r:all?hit/all:0,extra,off:m,worst:miss.indexOf(Math.max(...miss)),miss}}
+function rhyReport(s,rh){const p=Math.round(s.r*100),good=s.r>=0.85?`You played ${p}% of the hits in this rhythm. It held together with the drums.`:s.r>=0.5?`You played ${p}% of the hits in this rhythm.`:'You kept playing while the rhythm was still settling, and that\'s how it gets into your hands.';
+ const tip=s.r<0.85?`Listen for ${beatName(rh.s[s.worst])}. That's the hit you missed most. Say it out loud with the drums first.`:s.extra>s.all*0.25?'Now leave out the extra chords, so the rhythm stands out.':Math.abs(s.off)>35?`You're a little ${s.off>0?'late':'early'}, by about ${Math.round(Math.abs(s.off))} ms. Aim ${s.off>0?'a touch sooner':'to sit back a little'}.`:'It\'s steady. Try the next rhythm, or keep this one and change the notes on top.';return{good,tip:{tip,h:'Left hand'},done:s.r>=0.85}}
+
+function flowBand(l,key,w={mode:'solo',bass:true}){const has=k=>!w.only||w.only===k,fe=w.feel||'pop';const s={b:l.b,bars:l.R.map(()=>[]),low:true},V=crVoice(s,l.R,key),N=l.R.length;
+ const tune=w.mode==='comp'?flowTune(l,key,V):null;return{V,N,mk(){const b=audio.bus();b.gain.value=0.9;const g=v=>{const x=audio.ctx.createGain();x.gain.value=v;x.connect(b);return x};return{bus:b,dr:g(0.85),ba:g(isPhone()?0.42:0.32),ke:g(1.05),me:g(1.5)}},
   bar(o,n,t,bt){const i=n%N,v=V[i],low=m=>m>48?m-12:m,L=low(v[0].m),R=v.slice(1).map(z=>z.m),nx=low(V[(i+1)%N][0].m),b=l.b,J=()=>(Math.random()-0.5)*0.008,full=n>=Math.min(4,N),big=n%8===7;
    /* drums start light and fill out after the first four bars */
-   for(let k=0;k<b*2;k++)audio.hat(t+k*bt/2+(k?J():0),o.dr,k%2===0);
+   if(fe!=='pop')feelDrums(fe,b,n,t,bt,o,J,full,big);else{for(let k=0;k<b*2;k++)audio.hat(t+k*bt/2+(k?J():0),o.dr,k%2===0);
    if(b===4){audio.thump(t,o.dr,0.9);if(full){audio.thump(t+bt*2.5,o.dr,0.6);if(n%2)audio.thump(t+bt*1.5,o.dr,0.4)}else audio.thump(t+bt*2,o.dr,0.7);audio.snare(t+bt,o.dr);if(!big)audio.snare(t+bt*3,o.dr);else[3,3.5,3.75].forEach(k=>audio.snare(t+k*bt,o.dr))}
    else if(b===3){audio.thump(t,o.dr,0.9);audio.snare(t+bt*2,o.dr);if(full&&n%2)audio.thump(t+bt*1.5,o.dr,0.5)}
-   else{audio.thump(t,o.dr,n%2?0.6:0.9);audio.snare(t+bt,o.dr)}
+   else{audio.thump(t,o.dr,n%2?0.6:0.9);audio.snare(t+bt,o.dr)}}
    if(n&&n%8===0)audio.noiseHit(t,o.dr,{freq:5200,dur:0.9,gain:0.12});
    /* the bass leans on the root, then steps toward the next one */
    const B=(k,m,d,v)=>audio.bass(m,t+k*bt,d*bt,o.ba,v),ap=nx===L?(L+7<=52?L+7:L-5):nx+(nx>L?-1:1)*(SCALE(l).includes(pc(nx+(nx>L?-1:1)-key))?1:2);
-   if(b===4){B(0,L,1.35,1);B(1.5,L,0.45,0.75);B(2,full?(L+7<=50?L+7:L):L,1.3,0.85);B(3.5,ap,0.45,0.7)}else if(b===3){B(0,L,1.8,1);B(2,full?ap:L,0.9,0.75)}else{B(0,L,1.35,1);if(full)B(1.5,ap,0.45,0.7)}
-   audio.pad(R,t,b*bt,o.ke);const K=(k,d,v)=>R.forEach((m,j)=>audio.piano(m,t+k*bt+j*0.007,d*bt,v,o.ke));
+   if((w.mode!=='jam'||w.bass)&&has('bass')){if(fe!=='pop')feelBass(fe,b,L,ap,l.R[i],key,full,B);else if(b===4){B(0,L,1.35,1);B(1.5,L,0.45,0.75);B(2,full?(L+7<=50?L+7:L):L,1.3,0.85);B(3.5,ap,0.45,0.7)}else if(b===3){B(0,L,1.8,1);B(2,full?ap:L,0.9,0.75)}else{B(0,L,1.35,1);if(full)B(1.5,ap,0.45,0.7)}}
+   if(tune)tune[n%tune.length].forEach(z=>FSND.lead(z.m,t+lean(z.s,fe)*bt,z.d*bt*0.9,o.me));const show=w.rhy&&n<2;if(w.mode!=='solo'&&!(w.mode==='sit'&&w.keys)&&!show||!has('keys'))return;
+   const K=(k,d,v)=>R.forEach((m,j)=>audio.piano(m,t+k*bt+j*0.007,d*bt,v,o.ke));if(show)return w.rhy.s.forEach((s,j)=>K(s,w.rhy.d[j],0.6));
+   if(fe!=='swing')audio.pad(R,t,b*bt,o.ke);if(fe!=='pop'){const z=FEELS[fe].rh[fe==='swing'?(n%4===3?1:0):fe==='six'?(full?2:0):0];return z[1].forEach((s,j)=>{if(s<b)K(s,Math.min(z[2][j],b-s),j?0.45:0.55)})}
    if(b===4){K(0,1.4,0.62);K(1.5,0.9,0.42);if(full)K(n%2?3:2.5,0.9,0.4)}else if(b===3){K(0,1.8,0.6);K(2,0.8,0.4)}else K(0,1.6,0.58)}}}
 
 /* ---- listening back: what stood out in a take ---- */
@@ -3145,12 +3181,110 @@ const FGOOD=[
  [s=>s.phrases>=3?0.4:0,s=>`You played in ${s.phrases} phrases instead of one long stream.`],
  [s=>s.kinds<=5?0.35:0,s=>'You kept to a few notes and stayed with them. That takes restraint.'],
  [()=>0.1,s=>'You kept going, and that\'s the skill that everything else here is built on.']];
-function flowReport(s,focus,recent){const f=FTIPS.find(t=>t.id===focus),done=f&&f.ok(s),good=done?f.got:FGOOD.map(([w,t])=>({w:w(s),t})).sort((a,b)=>b.w-a.w)[0].t(s);
- const T=FTIPS.map(t=>({t,w:t.need(s)-(t.id===focus?(done?9:0.1):0)-(recent.includes(t.id)&&t.id!==focus?0.3:0)-(t.ok(s)?0.3:0)})).sort((a,b)=>b.w-a.w)[0].t;return{good,tip:T,done:!!done}}
+function flowReport(s,focus,recent,FT=FTIPS,FG=FGOOD){const f=FT.find(t=>t.id===focus),done=f&&f.ok(s),good=done?f.got:FG.map(([w,t])=>({w:w(s),t})).sort((a,b)=>b.w-a.w)[0].t(s);
+ const T=FT.map(t=>({t,w:t.need(s)-(t.id===focus?(done?9:0.1):0)-(recent.includes(t.id)&&t.id!==focus?0.3:0)-(t.ok(s)?0.3:0)})).sort((a,b)=>b.w-a.w)[0].t;return{good,tip:T,done:!!done}}
+
+/* ---- three ways to play with the band: the tune over it, the chords under a tune, or both hands ---- */
+const FMODES={solo:{n:'Solo',d:'The band plays the chords. You play melodies and licks.'},comp:{n:'Comp',d:'You play the chords. The band plays a simple melody.'},jam:{n:'Jam',d:'You play both hands. The band keeps the time.'},sit:{n:'Sit in',d:'The band starts and tells you nothing. Find your way in by ear.'}};
+const flowMode=()=>FMODES[FL().mode]?FL().mode:'solo';
+/* the band's melody: chord notes on the strong beats, one step between them, the same little rhythm coming back, and room at the end of every fourth bar */
+function flowTune(l,key,V){const SC=SCALE(l).map(x=>pc(x+key)),N=l.R.length,b=l.b,A=b===4?[[0,1.5],[1.5,0.5],[2,1.5]]:b===3?[[0,1.5],[1.5,0.5],[2,1]]:[[0,1],[1,1]],B=b===4?[[0,1],[1,1],[2,2]]:b===3?[[0,2],[2,1]]:[[0,0.5],[0.5,0.5],[1,1]],Z=b===4?[[0,2.5]]:b===3?[[0,2]]:[[0,1.5]];
+ let at=72+pc(key+7-72)%12;if(at>78)at-=12;const len=N*(N<8?2:1),out=[];let up=1;
+ for(let n=0;n<len;n++){const x=l.R[n%N],T=chordPcs(x,key),q=ch(x),core=T.filter(p=>[0,3,4,7].includes(pc(p-key-q.o))),P=n%4===3?Z:n%4===2?B:A,near1=(m,S,no)=>{let g=null;for(let k=65;k<=81;k++)if(S.includes(pc(k))&&k!==no){const w=Math.abs(k-m)-(Math.sign(k-m)===up?0.5:0);if(g==null||w<g.w)g={k,w}}return g?g.k:m};
+  out.push(P.map(([s,d],i)=>{const strong=s===0||b===4&&s===2||b===3&&s===2;if(i===0&&at>=78)up=-1;else if(i===0&&at<=68)up=1;at=strong?near1(at+(i?up*2:up),core.length>1?core:T,i?at:null):near1(at+up*2,SC,at);return{s,d,m:at}}));if(n%4===1)up=-up}
+ return out}
+/* pads for a hand that plays chords: the notes of the chord from the bottom up */
+function chordPads(l,key,x,n){const q=ch(x),T=chordPcs(x,key),r=pc(key+q.o),lo=r+48>56?r+36:r+48,out=[];for(let m=lo;out.length<n&&m<100;m++)if(T.includes(pc(m)))out.push(m);return out}
+/* what the chord hand did. N as in flowStats. */
+function compStats(N,l,bars,bt,key){const b=l.b,K=l.R.length,A=N.slice().sort((x,y)=>x.b-y.b),G=[];A.forEach(x=>{const g=G[G.length-1];if(g&&x.b-g.b<0.13/bt)g.n.push(x);else G.push({b:x.b,n:[x]})});
+ const root=i=>pc(key+ch(l.R[i%K]).o),T=l.R.map((x,i)=>{const s=new Set(chordPcs(x,key));[2,9].forEach(k=>{const p=pc(root(i)+k);if(SCALE(l).includes(pc(p-key)))s.add(p)});return s}),fit=(g,i)=>{const P=[...new Set(g.n.map(x=>pc(x.m)))];return P.filter(p=>T[((i%K)+K)%K].has(p)).length/P.length};
+ /* a chord just before the bar line usually belongs to the next bar */
+ G.forEach(g=>{const f=Math.floor(g.b/b),r=g.b-f*b;g.i=r>b-0.3||r>b-0.8&&fit(g,f+1)>fit(g,f)?f+1:f;if(g.i<0)g.i=0;g.fit=fit(g,g.i)});
+ let ok=0,cn=0,lateC=0;const mv=[],third=[],bass=[];let last=null;
+ for(let i=0;i<bars;i++){const mine=G.filter(g=>g.i===i),P=new Set(mine.flatMap(g=>g.n.map(x=>pc(x.m)))),r=root(i),big=mine.filter(g=>new Set(g.n.map(x=>pc(x.m))).size>1);
+  if(mine.length){const f=ch(l.R[i%K]).c.f.map(t=>pc(r+TONE[t])),g3=f.filter(p=>[3,4].includes(pc(p-r)));if(g3.length)third.push(g3.some(p=>P.has(p)));const d=mine[0],lo=Math.min(...d.n.map(x=>x.m));bass.push(d.b-i*b<0.4&&pc(lo)===r)}
+  if(i&&l.R[i%K]!==l.R[(i-1)%K]){cn++;const g=mine.find(g=>g.fit>=0.6&&(g.n.length>1||mine.every(z=>z.n.length<2)));if(g){const d=g.b-i*b;if(d<0.55)ok++;else lateC++}else if(i===bars-1)cn--;/* stopped before this one could be played */}
+  if(big.length){const top=avg(big[0].n.map(x=>x.m).sort((x,y)=>y-x).slice(0,3));if(last!=null&&i&&l.R[i%K]!==l.R[(i-1)%K])mv.push(Math.abs(top-last));last=top}}
+ const slots=i=>new Set(G.filter(g=>Math.floor(g.b/b+0.03)===i).map(g=>Math.round((g.b-i*b)*2))),J=[];for(let i=1;i<bars;i++){const x=slots(i-1),y=slots(i);if(!x.size||!y.size)continue;const n=[...x].filter(k=>y.has(k)).length;J.push(n/(x.size+y.size-n))}
+ const dl=G.map(g=>g.n[0].late).sort((x,y)=>x-y),md=dl[dl.length>>1]||0,vs=N.filter(x=>x.src==='midi').map(x=>x.v);
+ return{n:N.length,g:G.length,bars,chg:cn?ok/cn:null,cn,lateC,third:third.length?third.filter(Boolean).length/third.length:null,bass:bass.length?bass.filter(Boolean).length/bass.length:0,move:mv.length?avg(mv):null,mud:G.filter(g=>g.n.filter(x=>x.m<50).length>2).length/G.length,
+  size:avg(G.map(g=>new Set(g.n.map(x=>pc(x.m))).size)),dens:G.length/Math.max(1,bars),pat:J.length>1?avg(J):null,off:G.filter(g=>Math.abs(Math.round(g.b*2))%2===1).length/G.length,fit:avg(G.map(g=>g.fit)),spread:avg(dl.map(x=>Math.abs(x-md))),grid:bt*500,b,vsd:vs.length>=12?Math.sqrt(avg(vs.map(x=>(x-avg(vs))**2))):null,G}}
+/* the two hands together: how busy the chords are while the melody moves, whether they get in its way, and whether they answer it */
+function jamStats(L,R,l,bars,bt,key){const s={...compStats(L,l,bars,bt,key)},r=flowStats(R,l,bars,bt);const ph=[];R.forEach(x=>{const p=ph[ph.length-1];if(p&&x.b-p[1]<1.45)p[1]=x.b;else ph.push([x.b,x.b])});const inn=t=>ph.some(p=>t>=p[0]-0.1&&t<=p[1]+0.1),len=ph.reduce((a,p)=>a+p[1]-p[0]+0.5,0),gin=s.G.filter(g=>inn(g.b)).length;
+ return{...s,r,busy:gin/Math.max(1,len),fill:s.G.filter(g=>!inn(g.b)).length,phr:ph.length,crowd:R.filter(x=>L.some(y=>y.m>=x.m-2&&y.b<=x.b+0.05&&y.b+Math.max(y.d||0,0.3)>x.b)).length/R.length}}
+const CTIPS=[
+ {id:'chg',h:'Left hand',tip:'Put each new chord down right on beat 1, even if it\'s only two notes.',got:'Your chords changed right with the band this time.',ok:s=>s.cn>=2&&s.chg>=0.8,need:s=>s.cn>=2?Math.max(0,1.15-s.chg*1.25):0},
+ {id:'third',h:'Left hand',tip:'Make sure the 3rd is in your chord. It\'s the note that says bright or dark.',got:'The 3rd was in your chords, so each one said clearly if it was bright or dark.',ok:s=>s.third!=null&&s.third>=0.85,need:s=>s.third!=null?Math.max(0,0.95-s.third*1.1):0},
+ {id:'near',h:'Left hand',tip:'Keep your hand close: move to the nearest notes of the next chord instead of jumping.',got:'Your hand moved less, so the chords flowed into each other.',ok:s=>s.move!=null&&s.move<=2.6,need:s=>s.move!=null&&s.move>3.6?Math.min(0.75,0.3+(s.move-3.6)*0.1):0},
+ {id:'mud',h:'Left hand',tip:'Play your chords a little higher. Three notes close together down low sound muddy.',got:'Your chords sat higher and sounded clearer.',ok:s=>s.mud<0.1,need:s=>s.mud>0.35?0.7:0},
+ {id:'pat',h:'Left hand',tip:'Pick one short rhythm and keep it for four bars.',got:'You kept one rhythm going, and that gives a band something to lean on.',ok:s=>s.pat!=null&&s.pat>=0.6&&s.dens>1.2,need:s=>s.pat!=null&&s.pat<0.4&&s.dens>1.2?0.5:0},
+ {id:'less',h:'Left hand',only:'comp',tip:'Play fewer chords and let them ring, so the melody has room.',got:'You left the melody more room.',ok:s=>s.dens<=s.b*0.6,need:s=>s.dens>s.b*0.8?0.6:0},
+ {id:'and',h:'Left hand',tip:'Add one short chord between the beats, for example just after beat 2.',got:'The chords between the beats gave it some push.',ok:s=>s.off>=0.15&&s.dens>1.1,need:s=>s.off<0.1?0.3:0.05},
+ {id:'time',h:'Left hand',tip:'Tap your foot and lock your chords to the snare drum.',got:'Your chords sat closer to the drums.',ok:s=>s.g>=6&&s.spread<s.grid*0.15,need:s=>s.g>=6?Math.max(0,Math.min(0.8,(s.spread/s.grid-0.15)*5)):0},
+ {id:'touch',h:'Left hand',only:'comp',tip:'Play one bar softly and the next a little louder.',got:'You used soft and loud, so the chords breathed.',ok:s=>s.vsd!=null&&s.vsd>=12,need:s=>s.vsd!=null&&s.vsd<7?0.35:0}];
+const CGOOD=[
+ [s=>s.cn>=2&&s.chg>=0.75?0.6+s.chg*0.35:0,s=>`${s.chg>0.99?'Every chord change':Math.round(s.chg*100)+'% of your chord changes'} landed with the band.`],
+ [s=>s.fit>=0.9&&s.size>=2?0.7:0,()=>'You knew the chords: nearly every note you played belonged to the one that was sounding.'],
+ [s=>s.pat!=null&&s.pat>=0.65&&s.dens>1.2?0.74:0,()=>'You kept a steady rhythm pattern, and that gives a band something to lean on.'],
+ [s=>s.move!=null&&s.move<=2.6?0.66:0,()=>'You moved to nearby notes, so one chord flowed into the next.'],
+ [s=>s.g>=6&&s.spread<s.grid*0.14?0.68:0,()=>'Your chords sat right in with the drums.'],
+ [s=>s.third!=null&&s.third>=0.9?0.55:0,()=>'The 3rd was in your chords, so each one said clearly if it was bright or dark.'],
+ [()=>0.1,()=>'You kept the chords going, and that\'s what the rest of a band needs most.']];
+const JTIPS=CTIPS.filter(t=>t.only!=='comp').concat([
+ {id:'room',h:'Both hands',tip:'When your right hand is busy, let your left hand hold one chord.',got:'Your left hand left room for the melody.',ok:s=>s.busy<=0.4&&s.crowd<0.2,need:s=>s.busy>0.55?Math.min(0.9,0.35+s.busy*0.45):0},
+ {id:'apart',h:'Both hands',tip:'Keep your hands further apart. Your chords reached up into the melody.',got:'Your hands stayed out of each other\'s way.',ok:s=>s.crowd<0.05,need:s=>s.crowd>0.2?0.75:0},
+ {id:'answer',h:'Both hands',tip:'End a melody phrase, then answer it with your left hand.',got:'Your left hand answered your melody, like two people talking.',ok:s=>s.fill>=2&&s.phr>=2,need:s=>s.fill<2?0.45:0},
+ {id:'low',h:'Left hand',bass:false,tip:'You\'re the bass too. Start each bar with the note the chord is named after, down low.',got:'You held the bottom like a bass player.',ok:s=>s.bass>=0.7,need:s=>Math.max(0,1-s.bass*1.1)}],
+ FTIPS.filter(t=>['space','land','end','motif'].includes(t.id)).map(t=>({id:'r'+t.id,h:'Right hand',tip:t.tip.replace('The guide dots show which ones.','Listen for the one that settles.'),got:t.got,ok:s=>t.ok(s.r),need:s=>t.need(s.r)*0.85})));
+const JGOOD=CGOOD.slice(0,-1).concat([[s=>s.busy<=0.4&&s.crowd<0.15?0.78:0,()=>'Your left hand left room for your melody.'],[s=>s.fill>=2&&s.phr>=2?0.76:0,()=>'Your left hand filled the gaps between your phrases, like two people talking.']],FGOOD.slice(0,-1).map(([w,t])=>[s=>w(s.r)*0.9,s=>t(s.r)]),[[()=>0.1,()=>'You kept both hands going with the band, and that\'s most of what jamming is.']]);
+
+/* ---- sitting in: the band starts and says nothing. Find home, then the bass, then the chords, while it keeps going ---- */
+const rnd=n=>Math.floor(Math.random()*n);
+const SITS=[
+ [['0:maj','7:maj','9:min','5:maj'],['0:maj','5:maj','7:maj','5:maj'],['0:maj','9:min','5:maj','7:maj'],['0:maj','5:maj','0:maj','7:maj'],['0:maj','0:maj','5:maj','7:maj'],['0:maj','5:maj','9:min','7:maj']],
+ [['5:maj7','7:maj','0:maj','0:maj'],['2:m7','7:7','0:maj7','0:maj7'],['0:maj','4:min','5:maj','7:maj'],['5:maj','0:maj','7:maj','0:maj'],['0:maj7','2:m7','5:maj7','7:7'],{min:1,R:['0:min','8:maj','10:maj','0:min']},{min:1,R:['0:m7','5:m7','7:7','0:m7']},{min:1,R:['0:min','10:maj','8:maj','7:maj']}],
+ [['0:maj','4:7','9:m7','5:m6'],['0:maj','10:maj','5:maj','0:maj'],['0:maj7','2:7','5:maj7','7:7'],['2:m7','7:7','0:maj7','9:7'],['0:maj7','3:dim7','2:m7','7:7'],['5:maj7','5:m6','0:maj7','7:9sus4'],{min:1,R:['0:m9','5:9','0:m9','7:7']},{min:1,R:['2:m7b5','7:7','0:m7','0:m7']}]];
+function sitNew(lv,last){const P=SITS[lv];let k;do k=rnd(P.length);while(k===last&&P.length>1);const x=P[k],R=x.R||x;let key;do key=rnd(12);while(FL().tune&&FL().tune.key===key);return{id:'sit',name:'Sit in',k,lv,key,b:4,bpm:76+rnd(7)*4,min:x.min?1:0,R:R.slice(),step:0,bass:R.map(()=>false),ch:R.map(()=>false),miss:0,bars:0}}
+const sitOk=t=>!!t&&t.id==='sit'&&t.key>=0&&t.key<12&&Array.isArray(t.R)&&t.R.length>1&&t.R.every(okChord)&&Array.isArray(t.bass)&&Array.isArray(t.ch)&&t.bpm>=40&&t.bpm<=200;
+const sitTune=()=>{const f=FL();if(![0,1,2].includes(f.lv))f.lv=0;if(!sitOk(f.tune)||f.tune.lv!==f.lv)f.tune=sitNew(f.lv);return f.tune};
+/* mixed into FlowPage */
+const SitIn={
+ get sit(){return this.mode==='sit'},
+ bassPc(i){const l=this.l,q=ch(l.R[i]);return pc(this.key+q.o)},
+ /* the bar that is sounding, and how far into it we are. A note just before the bar line belongs to the next bar. */
+ bar(t){const B=this.barsAt,bt=60000/this.bpm,b=this.l.b;let k=-1;for(let i=0;i<B.length;i++)if(B[i]!=null&&B[i]<=t+bt*0.35)k=i;return k<0?null:{k,i:k%this.l.R.length,b:(t-B[k])/bt}},
+ sitNote(e){const T=this.l,t=e.time-(e.src==='midi'?S.calib||0:0),w=this.bar(t),p=pc(e.note);if(T.step>2)return;
+  if(T.step===0){const r=this.row&&this.row.p===p?this.row:this.row={p,n:0};if(++r.n<3)return;this.row=null;
+   if(p===this.key){T.step=1;T.at0=T.bars+1;save();return this.sitShow(`✓ Home is <b>${KEYN[this.key]}${T.min?' minor':''}</b>. Now play the bass player's note in each bar.`)}
+   T.miss++;const d=pc(p-this.key),rel=T.min?d===3:d===9;return this.say(rel?`<b>${midName(p,this.key)}</b> is very close to home and shares most of its notes. Listen for the place where the band could stop.`:`<b>${midName(p,this.key)}</b> still wants to move on. Keep listening, and try another note.`)}
+  if(!w)return;
+  if(T.step===1){if(!this.bw||this.bw.k!==w.k)this.bw={k:w.k,s:new Set()};this.bw.s.add(p);/* running through all the notes is not finding it */if(T.bass[w.i]||this.bw.s.size>3)return;
+   if(p===this.bassPc(w.i)){T.R.forEach((x,i)=>{if(i===w.i)T.bass[i]=true});if(T.bass.every(Boolean)){T.step=2;T.at1=T.bars+1;save();this.sitShow('✓ That\'s the bass line. Now play the whole chord in each bar: the bass note, then what sounds right above it.')}else{save();this.fill();this.mark();const n=T.bass.filter(x=>!x).length;this.say(`✓ Bar ${w.i+1}. ${n} to go.`)}}
+   return}
+  clearTimeout(this.ctm);this.ctm=setTimeout(()=>this.sitChord(w),130)},
+ /* two or more notes of the chord held together, with the one that says bright or dark, and nothing that doesn't belong */
+ sitChord(w){const T=this.l;if(!this.on||T.step!==2||T.ch[w.i])return;const q=ch(T.R[w.i]),r=pc(this.key+q.o),C=chordPcs(T.R[w.i],this.key),H=[...new Set([...Input.held].map(pc))];if(H.length<2)return;const col=C.filter(p=>[3,4].includes(pc(p-r))),say=col.length?col:C.filter(p=>[2,5].includes(pc(p-r)));
+  if(H.every(p=>C.includes(p))&&say.some(p=>H.includes(p))){T.ch[w.i]=true;if(T.ch.every(Boolean)){T.step=3;T.at2=T.bars+1;this.w.keys=false;const f=FL();f.sat=(f.sat>0?f.sat:0)+1;save();return this.sitShow('✓ You\'re in. The band\'s piano player just stopped, so the chords are yours. Keep going.')}save();this.fill();this.mark();return this.say(`✓ Bar ${w.i+1} is <b>${crName(T.R[w.i],this.key)}</b>. ${T.ch.filter(x=>!x).length} to go.`)}
+  if(H.length>2){const bad=H.filter(p=>!C.includes(p)),flip=col.length&&H.includes(r)&&bad.length===1&&[3,4].includes(pc(bad[0]-r));T.miss++;this.say(flip?`Bar ${w.i+1}: right place, but it's ${pc(col[0]-r)===4?'brighter':'darker'} than that.`:`Bar ${w.i+1}: ${bad.length===1?'one note doesn\'t fit':'not that one yet'}. It comes round again.`)}},
+ mark(){const n=this.now,l=this.l;this.el.querySelectorAll('.fbar').forEach(b=>b.classList.toggle('now',n>=0&&+b.dataset.i===n%l.R.length))},
+ sitAt(n){const T=this.l;if(n>=0){T.bars++;if(T.bars%8===0)save()}if(this.w&&this.w.only&&n>=this.w.till){this.w.only=null;$('siH').disabled=false}this.mark()},
+ sitAsk(){const T=this.l;return['Find home. When you have it, play that note three times in a row.','Play the bass player\'s note in each bar, right as the bar starts.','Play the chord in each bar. Two or three notes are enough.','You know this one. Play it any way you like.'][T.step]},
+ sitShow(h){this.fill();this.mark();this.el.querySelectorAll('.sist').forEach((x,i)=>{x.classList.toggle('ok',this.l.step>i);x.classList.toggle('cur',this.l.step===i)});$('siH').style.display=$('siR').style.display=this.l.step>2?'none':'';setKey(this.l.step>0?this.key:null,this.l.step>0?KEYN[this.key]+(this.l.min?' minor':''):null);this.say(h||this.sitAsk())},
+ sitFill(){const T=this.l;$('flBars').innerHTML=T.R.map((x,i)=>{const c=T.ch[i]||T.step>2,b=T.bass[i]||T.step>1;return`<div class="fbar ${c||b&&T.step<2?'got':''}" data-i="${i}"><small>${i+1}</small><b>${c?crName(x,this.key):b?midName(this.bassPc(i),this.key)+(T.step===2?' ?':''):'?'}</b></div>`}).join('')},
+ /* less to listen to for one time round */
+ sitHint(){const T=this.l;if(!this.on||!this.w)return this.say('Start the band first. A hint makes one thing easier to hear for a while.');this.w.only=T.step===2?'keys':'bass';this.w.till=this.now+1+T.R.length;$('siH').disabled=true;this.say(T.step===0?'The piano drops out for four bars. Which note could the bass stop on?':T.step===1?'The piano drops out for four bars, so the bass is easier to hear.':'The bass drops out for four bars, so the chords are easier to hear.')},
+ sitTell(){const T=this.l;T.told=true;T.bass=T.bass.map(()=>true);T.ch=T.ch.map(()=>true);T.step=3;save();this.sitShow(`Home is <b>${KEYN[this.key]}${T.min?' minor':''}</b>. Play it with the band now, then try a new one.`)},
+ sitDone(){const T=this.l;if(T.step<3||T.told)return this.sitShow('Start again when you\'re ready. What you\'ve found stays.');const r=x=>{const n=Math.max(1,Math.ceil(x/T.R.length));return n<6?`the ${['first','second','third','fourth','fifth'][n-1]} time round`:`after ${n} times round`};this.sitShow('');$('flRep').innerHTML=`<div class="feedback show good"><b>You sat in</b><p>You found home ${r(T.at0)}, the bass ${r(T.at1)} and all the chords ${r(T.at2)}.</p><b style="color:var(--acc)">Try next</b><p style="margin-bottom:0">${T.miss>4?'Listen one whole time round before you play. It usually takes fewer tries.':T.at2>40?'Try a new one and go for the bass a little sooner. It tells you most of what you need.':T.lv<2?'Try a new one, or go up a level.':'Try a new one, then play it back in your head before you touch the keys.'}</p></div>`}
+};
 
 class FlowPage{
  constructor(el,arg){this.el=el;if(arg)FL().loop=arg;this.on=false;this.rep=null;this.take=null;this.sustain=true;const u1=Bus.on('noteoff',e=>{const x=this.on&&this.log.filter(r=>r.m===e.note&&r.off==null).pop();if(x)x.off=Math.max(x.on+1,e.time-x.cal)}),u2=Bus.on('pedal',(d,t)=>{if(this.on)this.ped.push({t:(t||performance.now())-S.calib,d})});this.un=()=>{u1();u2()};this.render()}
- get l(){return flowLoop()} get key(){const k=FL().keys[this.l.id];return k>=0&&k<=11?k:this.l.key} get bpm(){return Math.round(this.l.bpm*[0.8,1,1.2][FL().sp+1])}
+ get mode(){return flowMode()} get bassOn(){return FL().bass!==false} get tips(){return this.mode==='comp'?CTIPS:this.mode==='jam'?JTIPS.filter(t=>t.bass==null||t.bass===this.bassOn):FTIPS}
+ /* what to try next is remembered for each way of playing */
+ get mem(){const f=FL();if(this.mode==='solo')return f;f.m=f.m&&typeof f.m==='object'?f.m:{};return f.m[this.mode]=f.m[this.mode]||{}}
+ get split(){return S.split||60}
+ get l(){return flowLoop()} get key(){const k=FL().keys[this.l.id];return k>=0&&k<=11?k:this.l.key} get bpm(){return Math.round(this.l.bpm*FEELS[feelId()].f*[0.8,1,1.2][FL().sp+1])}
+ get rhy(){return this.mode==='comp'||this.mode==='jam'?rhyOf(feelId(),this.l.b):null}
  dark(){return true} onSung(){}
  destroy(){this.un();this.halt();this.guides(true)}
  pause(){if(this.on){this.stop(true)}else this.halt()}
@@ -3159,56 +3293,68 @@ class FlowPage{
  /* schedule bar by bar, a little ahead, so the loop can run for as long as it's played over */
  run(from,count,t,o){const bt=60/this.bpm,bd=this.band;let n=from;const step=()=>{if(o.bus.dead)return;if(count!=null&&n>=from+count){audio.later(()=>this.finishBack(),t);return}
    bd.bar(o,n,t,bt);const k=n,tt=t;if(this.on)this.barsAt[k]=audio.ctxToPerf(tt);audio.later(()=>this.at(k),tt);n++;t+=this.l.b*bt;audio.later(step,t-0.7)};step()}
- start(){if(this.on)return;audio.resume();audio.stopAll();Mic.rest();const l=this.l,bt=60/this.bpm;this.band=flowBand(l,this.key);this.on=true;this.back=false;this.log=[];this.ped=[{t:-1e9,d:Input.pedal}];this.barsAt=[];this.rep=null;this.show();
+ start(){if(this.on)return;audio.resume();audio.stopAll();Mic.rest();const l=this.l,bt=60/this.bpm;this.w={mode:this.mode,bass:this.bassOn,keys:!this.sit||l.step<3,feel:feelId(),rhy:this.rhy};this.row=this.bw=null;this.band=flowBand(l,this.key,this.w);this.on=true;this.back=false;this.pick=null;this.log=[];this.ped=[{t:-1e9,d:Input.pedal}];this.barsAt=[];this.rep=null;this.show();
   const o=this.band.mk(),t0=audio.now()+0.2;this.cnt=l.b===2?4:l.b;for(let k=0;k<this.cnt;k++){audio.click(t0+k*bt,o.bus,k===0);audio.later(()=>this.say(`<b>${k+1}</b>`),t0+k*bt)}
-  this.at(-1);const f=FTIPS.find(t=>t.id===FL().focus);audio.later(()=>this.say(f?`This time: ${f.tip.charAt(0).toLowerCase()+f.tip.slice(1)}`:'Play anything. Leaving space is part of playing.'),t0+this.cnt*bt-0.05);this.run(0,null,t0+this.cnt*bt,o)}
- onNote(e){if(e.src==='mic'||!this.on)return;if(this.log.length<4000){const cal=e.src==='midi'?S.calib||0:0,t=e.time-cal;this.log.push({m:e.note,t,on:t,off:null,cal,v:e.vel,src:e.src})}}
+  this.at(-1);const f=this.tips.find(t=>t.id===this.mem.focus);audio.later(()=>this.say(this.sit?this.sitAsk():this.rhy?'The piano plays the rhythm for two bars. Then it\'s yours.':f?`This time: ${f.tip.charAt(0).toLowerCase()+f.tip.slice(1)}`:this.mode==='comp'?'Put the chords under the melody. Two or three notes are enough.':this.mode==='jam'?'Chords low, melody high. Start simple.':'Play anything. Leaving space is part of playing.'),t0+this.cnt*bt-0.05);this.run(0,null,t0+this.cnt*bt,o)}
+ onNote(e){if(e.src==='mic'||!this.on)return;if(this.log.length<4000){const cal=e.src==='midi'?S.calib||0:0,t=e.time-cal;this.log.push({m:e.note,t,on:t,off:null,cal,v:e.vel,src:e.src,h:this.hh||null})}if(this.sit)this.sitNote(e)}
  stop(quiet){if(!this.on)return;const now=performance.now(),B=this.barsAt,bt=60000/this.bpm,l=this.l;this.halt();const played=B.filter(x=>x<=now).length;
   /* where each note fell, against the bar that was really sounding */
-  ringOut(this.log,this.ped,now);const N=B.length?this.log.filter(x=>x.t>B[0]-bt*0.4).map(x=>{const b=(x.t-B[0])/bt,i=Math.max(0,Math.floor(b/l.b+0.06)),q=Math.round(b*2)/2;return{b,d:(x.end-x.on)/bt,m:x.m,v:x.v,src:x.src,chord:chordPcs(l.R[i%l.R.length],this.key).includes(pc(x.m)),late:(b-q)*bt}}).filter(x=>x.b<played*l.b):[];
-  const f=FL();this.take=N.length?{N,bars:played,bpm:this.bpm,key:this.key,id:l.id}:null;f.n++;
-  if(N.length>=6&&played>=2){const r=flowReport(flowStats(N,l,played,bt/1000),f.focus,f.recent||[]);this.rep=r;f.focus=r.tip.id;f.recent=[r.tip.id].concat(f.recent||[]).slice(0,3)}else this.rep={short:true};
+  ringOut(this.log,this.ped,now);const N=B.length?this.log.filter(x=>x.t>B[0]-bt*0.4).map(x=>{const b=(x.t-B[0])/bt,i=Math.max(0,Math.floor(b/l.b+0.06)),q=feelSnap(b,feelId());return{b,d:(x.end-x.on)/bt,m:x.m,v:x.v,src:x.src,h:x.h||(this.mode==='comp'?'L':x.m<this.split?'L':'R'),chord:chordPcs(l.R[i%l.R.length],this.key).includes(pc(x.m)),late:(b-q)*bt}}).filter(x=>x.b<played*l.b):[];
+  const f=this.mem,md=this.mode,L=N.filter(x=>x.h==='L'),R=N.filter(x=>x.h==='R');this.take=N.length?{N,bars:played,bpm:this.bpm,key:this.key,id:l.id,two:md!=='comp'&&md!=='sit'&&L.length>1&&R.length>1}:null;FL().n++;
+  /* chords under a solo would spoil what is said about the melody */const chords=L.length>5&&compStats(L,l,played,bt/1000,this.key).size>=2,s=N.length<6||played<2?null:md==='comp'?compStats(N,l,played,bt/1000,this.key):md==='solo'?flowStats(chords&&R.length>5?R:N,l,played,bt/1000):L.length>3&&R.length>3?jamStats(L,R,l,played,bt/1000,this.key):null;
+  if(this.sit){this.rep=null;save();this.show();return this.sitDone()}
+  const rh=this.rhy,rs=rh&&played>3&&(md==='jam'?L:N).length>3?rhyStats(md==='jam'?L:N,rh,l.b,played,bt/1000,2):null;if(rs&&rs.all){this.rep=rhyReport(rs,rh);if(rs.r>=0.85)FL().rok={...(FL().rok||{}),[feelId()+FL().rhy]:1}}
+  else if(s){const r=flowReport(s,f.focus,f.recent||[],this.tips,md==='comp'?CGOOD:md==='jam'?JGOOD:FGOOD);r.both=md==='solo'&&chords;this.rep=r;f.focus=r.tip.id;f.recent=[r.tip.id].concat(f.recent||[]).slice(0,3)}else this.rep={short:true,one:md==='jam'&&N.length>5&&played>1?(L.length>3?'R':'L'):null};
   save();this.show();if(!quiet&&isPhone())$('flRep').scrollIntoView({block:'nearest'})}
  /* the last take again, with the band */
- hear(){if(this.back){this.halt();return this.show()}const T=this.take;if(!T)return;audio.resume();this.halt();this.band=flowBand(this.l,this.key);this.back=true;this.show();const b=this.l.b,bt=60/this.bpm,from=Math.max(0,T.bars-16),o=this.band.mk(),me=audio.bus(audio.sfx),t0=audio.now()+0.2;
-  T.N.forEach(x=>{const k=x.b-from*b;if(k<-0.4)return;audio.piano(x.m,Math.max(audio.now(),t0+k*bt),Math.max(0.05,x.d*bt),(x.v||90)/127,me);audio.later(()=>{this.flash(x.m)},t0+k*bt)});this.run(from,T.bars-from,t0,o)}
+ hear(h){if(this.back&&!h){this.halt();return this.show()}const T=this.take;if(!T)return;audio.resume();this.halt();this.pick=h==='all'?null:h||this.pick;this.band=flowBand(this.l,this.key,{mode:this.mode,bass:this.bassOn,keys:true,feel:feelId()});this.back=true;this.show();const b=this.l.b,bt=60/this.bpm,from=Math.max(0,T.bars-16),o=this.band.mk(),me=audio.bus(audio.sfx),t0=audio.now()+0.2;
+  T.N.forEach(x=>{const k=x.b-from*b;if(k<-0.4||this.pick&&T.two&&x.h!==this.pick)return;audio.piano(x.m,Math.max(audio.now(),t0+k*bt),Math.max(0.05,x.d*bt),(x.v||90)/127,me);audio.later(()=>{this.flash(x.m)},t0+k*bt)});this.run(from,T.bars-from,t0,o)}
  finishBack(){if(this.back){this.halt();this.show()}}
  flash(m){const p=this.el.querySelector(`.pad[data-m="${m}"]`);[p].concat(Kbd.els[m]&&!G()?Kbd.els[m]:G()?Kbd.at(m):[]).filter(Boolean).forEach(e=>{e.classList.add('on');setTimeout(()=>e.classList.remove('on'),180)})}
  say(h){const s=$('flSay');if(s)s.innerHTML=h}
  /* a new bar: move the marker, retune the pads, move the guide dots. Only small changes, so playing never waits for the screen. */
- at(n){this.now=n;const l=this.l,i=n<0?0:n%l.R.length,pg=Math.floor(i/4)*4;if(pg!==this.pg||n<0){this.pg=pg;this.fill()}
-  this.el.querySelectorAll('.fbar').forEach(b=>b.classList.toggle('now',n>=0&&+b.dataset.i===i));this.pads(l.R[i]);this.guides()}
- fill(){const l=this.l;$('flBars').innerHTML=l.R.slice(this.pg,this.pg+4).map((x,j)=>`<div class="fbar" data-i="${this.pg+j}"><small>${this.pg+j+1}</small><b>${crName(x,this.key)}</b></div>`).join('')}
- pads(x){const l=this.l,ms=padNotes(l,this.key,x),cp=chordPcs(x,this.key),g=FL().guide;this.el.querySelectorAll('.pad').forEach((p,i)=>{const m=ms[i],n=flowName(m,l,this.key,x);p.dataset.m=m;if(p.firstChild.textContent!==n)p.firstChild.textContent=n;p.classList.toggle('in',g&&cp.includes(pc(m)))})}
- guides(off){const l=this.l,x=l.R[this.now<0?0:this.now%l.R.length],cp=off||!FL().guide?[]:chordPcs(x,this.key);Object.keys(Kbd.els).forEach(m=>Kbd.els[m].forEach(d=>d.classList.toggle('gt',+m>=55&&cp.includes(pc(+m)))))}
+ at(n){this.now=n;if(this.sit)return this.sitAt(n);const l=this.l,i=n<0?0:n%l.R.length,pg=Math.floor(i/4)*4;if(pg!==this.pg||n<0){this.pg=pg;this.fill()}
+  this.el.querySelectorAll('.fbar').forEach(b=>b.classList.toggle('now',n>=0&&+b.dataset.i===i));this.pads(l.R[i]);this.guides();this.beatRow(n)}
+ beatRow(n){const c=this.el.querySelectorAll('.rcell');if(!c.length||n<0||!this.barsAt[n]&&!this.back)return;const bt=60/this.bpm,sub=FEELS[feelId()].sub,t0=audio.now();c.forEach((x,k)=>audio.later(()=>{c.forEach(y=>y.classList.toggle('now',y===x))},t0+(Math.floor(k/sub.length)+sub[k%sub.length])*bt))}
+ rhyRow(){const h=this.rhy;if(!h)return'';const sub=FEELS[feelId()].sub;return`<div class="rstrip" role="img" aria-label="${h.n}: ${h.s.map(beatName).join(', ').replace(/"/g,'')}">${Array.from({length:this.l.b*sub.length},(_,k)=>{const s=Math.floor(k/sub.length)+sub[k%sub.length],on=h.s.some(z=>Math.abs(z-s)<0.03);return`<span class="rcell ${on?'hit':''} ${k%sub.length?'':'bt'}">${k%sub.length?sub.length===2||sub[k%sub.length]===0.5?'&amp;':'·':k/sub.length+1}</span>`}).join('')}</div>`}
+ fill(){if(this.sit)return this.sitFill();const l=this.l;$('flBars').innerHTML=l.R.slice(this.pg,this.pg+4).map((x,j)=>`<div class="fbar" data-i="${this.pg+j}"><small>${this.pg+j+1}</small><b>${crName(x,this.key)}</b></div>`).join('')}
+ pads(x){if(this.sit)return;const l=this.l,md=this.mode,ms=md==='comp'?chordPads(l,this.key,x,10):md==='jam'?chordPads(l,this.key,x,5).concat(padNotes(l,this.key,x).slice(0,5).map(m=>this.key<7?m+12:m)):padNotes(l,this.key,x),cp=chordPcs(x,this.key),g=FL().guide;this.el.querySelectorAll('.pad').forEach((p,i)=>{const m=ms[i],n=flowName(m,l,this.key,x);p.dataset.m=m;if(p.firstChild.textContent!==n)p.firstChild.textContent=n;p.classList.toggle('in',g&&cp.includes(pc(m)))})}
+ /* in Comp and Jam the dots under the hand are one easy way to play the chord */
+ guides(off){if(this.sit)off=true;const l=this.l,md=this.mode,i0=this.now<0?0:this.now%l.R.length,V=off||md==='solo'||!FL().guide?null:crVoice({b:l.b,bars:l.R.map(()=>[]),low:true},l.R,this.key)[i0].map(v=>v.m),x=l.R[this.now<0?0:this.now%l.R.length],cp=off||!FL().guide?[]:chordPcs(x,this.key);Object.keys(Kbd.els).forEach(m=>Kbd.els[m].forEach(d=>d.classList.toggle('gt',V?V.includes(+m)||md==='jam'&&+m>Math.max(...V)+2&&cp.includes(pc(+m)):+m>=55&&cp.includes(pc(+m)))))}
  show(){const f=FL(),r=this.rep;this.el.firstChild.classList.toggle('running',!!(this.on||this.back));$('flGo').textContent=this.on?'■ Stop':this.back?'■ Stop':'▶ Start the band';
   if(!this.on&&!this.back){this.now=-1;this.pg=0;this.fill();this.pads(this.l.R[0]);this.guides();this.say(r?'':G()?'Tap the pads or frets, or just play your guitar along.':'Nothing is marked right or wrong while you play.')}
-  if(this.back)this.say('🔊 Your last take');
-  $('flRep').innerHTML=this.on||this.back||!r?'':r.short?`<p class="muted">${G()?'I can\'t hear a guitar while the band plays, so tips only come from the pads and frets.':'Play a few more notes over at least two bars, and you\'ll get a tip here.'}</p>`
-   :`<div class="feedback show good"><b>${r.done?'You did it':'What worked'}</b><p>${r.good}</p><b style="color:var(--acc)">Try next</b><p style="margin-bottom:0">${r.tip.tip}</p></div>`;
+  if(!this.on&&!this.back&&$('flMd'))$('flMd').textContent=FMODES[this.mode].d;if(!this.on&&!this.back&&!r&&isPhone()&&!G())this.say(FMODES[this.mode].d);
+  if(this.sit&&!this.on&&!this.back)this.sitShow();
+  if(this.back)this.say('🔊 Your last take'+(this.pick&&this.take.two?`, ${this.pick==='L'?'left':'right'} hand only`:''));{const w=$('flHand');w.style.display=this.take&&this.take.two&&!this.on?'':'none';w.querySelectorAll('[data-h]').forEach(b=>{const on=(this.pick||'all')===b.dataset.h;b.classList.toggle('csel',on);b.setAttribute('aria-pressed',on)})}
+  $('flRep').innerHTML=this.on||this.back||!r?'':r.short?`<p class="muted">${r.one&&!G()?`I only heard your ${r.one==='R'?'left':'right'} hand. Play chords below ${keyName(this.split)} and a melody above it, and you\'ll get a tip here.`:G()?'I can\'t hear a guitar while the band plays, so tips only come from the pads and frets.':'Play a few more notes over at least two bars, and you\'ll get a tip here.'}</p>`
+   :`<div class="feedback show good"><b>${r.done?'You did it':'What worked'}</b><p>${r.good}</p><b style="color:var(--acc)">Try next${this.mode==='jam'&&r.tip.h?' · '+r.tip.h.toLowerCase():''}</b><p style="margin-bottom:0">${r.tip.tip}</p></div>${r.both?'<p class="small muted" style="margin-top:8px">You played chords too. In Jam the band leaves them to you, and the tips cover both hands.</p>':''}`;
   $('flBack').style.display=this.take&&!this.on?'':'none';$('flBack').textContent=this.back?'■ Stop':'↻ Hear it back'}
- render(){const f=FL(),l=this.l,M=myLoops(),op=z=>`<option value="${z.id}" ${z.id===l.id?'selected':''}>${esc(z.name)}</option>`;f.loop=l.id;setKey(this.key,KEYN[this.key]+(l.min?' minor':''));
+ render(){const f=FL(),l=this.l,M=myLoops(),op=z=>`<option value="${z.id}" ${z.id===l.id?'selected':''}>${esc(z.name)}</option>`;if(!this.sit){f.loop=l.id;setKey(this.key,KEYN[this.key]+(l.min?' minor':''))}
   this.el.innerHTML=`<div class="card flow"><div class="row ctabs"><button class="btn small" data-go="harm">Harmonize</button><button class="btn small" data-go="reharm">Reharmonize</button><button class="btn small csel">Flow</button><button class="btn small" data-go="trans">Transcribe</button></div>
-   <div class="row flsel"><label class="small muted"><span>Chords </span><select id="flLoop" aria-label="Chords">${M.length?`<optgroup label="My versions">${M.map(op).join('')}</optgroup>`:''}<optgroup label="Ready to play">${LOOPS.map(op).join('')}</optgroup></select></label>
-   <label class="small muted"><span>Key </span><select id="flKey" aria-label="Key">${KEYN.map((n,i)=>`<option value="${i}" ${i===this.key?'selected':''}>${n}${l.min?' minor':''}</option>`).join('')}</select></label>
+   <div class="row flsel">${this.sit?`<label class="small muted"><span>Level </span><select id="siL" aria-label="Level">${['Easy: common chords','Medium: 7ths and minor','Hard: borrowed chords'].map((n,i)=>`<option value="${i}" ${i===f.lv?'selected':''}>${n}</option>`).join('')}</select></label>`:`<label class="small muted"><span>Chords </span><select id="flLoop" aria-label="Chords">${M.length?`<optgroup label="My versions">${M.map(op).join('')}</optgroup>`:''}<optgroup label="Ready to play">${LOOPS.map(op).join('')}</optgroup></select></label>
+   <label class="small muted"><span>Key </span><select id="flKey" aria-label="Key">${KEYN.map((n,i)=>`<option value="${i}" ${i===this.key?'selected':''}>${n}${l.min?' minor':''}</option>`).join('')}</select></label>`}
+   <label class="small muted"><span>Feel </span><select id="flFe" aria-label="Feel">${Object.entries(FEELS).map(([k,z])=>`<option value="${k}" ${k===feelId()?'selected':''}>${z.n}</option>`).join('')}</select></label>
    <label class="small muted"><span>Speed </span><select id="flSp" aria-label="Speed">${['Slower','Normal','Faster'].map((n,i)=>`<option value="${i-1}" ${i-1===f.sp?'selected':''}>${n}</option>`).join('')}</select></label></div>
-   <h2 class="flh">Stay in the flow</h2>
+   <div class="row flmode" role="group" aria-label="What you play">${Object.entries(FMODES).map(([k,m])=>`<button class="btn small ${k===this.mode?'csel':''}" data-fm="${k}" aria-pressed="${k===this.mode}">${m.n}</button>`).join('')}<span class="small muted" id="flMd">${FMODES[this.mode].d}</span></div>
+   ${this.mode==='comp'||this.mode==='jam'?`<div class="row flopt small muted"><label class="flrl">Rhythm <select id="flRh" aria-label="Chord rhythm"><option value="">Play freely</option>${FEELS[feelId()].rh.map((z,i)=>`<option value="${i}" ${i===f.rhy?'selected':''}>${(f.rok||{})[feelId()+i]?'✓ ':''}${z[0]}</option>`).join('')}</select></label>${this.mode==='jam'?`<label><input type="checkbox" id="flBass" ${this.bassOn?'checked':''}> Bass player</label>${G()?'':`<label>Right hand starts at <select id="flSplit" aria-label="Right hand starts at">${Array.from({length:25},(_,i)=>48+i).map(m=>`<option value="${m}" ${m===this.split?'selected':''}>${keyName(m)}</option>`).join('')}</select></label>`}`:''}</div>${this.rhyRow()}`:''}
    <div class="fbars" id="flBars"></div><div class="say" id="flSay" aria-live="polite"></div>
-   <div class="pads" id="flPads">${[5,6,7,8,9,0,1,2,3,4].map(i=>`<div class="pad" style="order:${i<5?i+5:i-5}" data-n="${i}"><span></span></div>`).sort((a,b)=>+a.match(/data-n="(\d)/)[1]-+b.match(/data-n="(\d)/)[1]).join('')}</div>
-   <div class="row flact"><button class="btn primary" id="flGo"></button><button class="btn" id="flBack"></button><label class="small muted"><input type="checkbox" id="flG" ${f.guide?'checked':''}> Show chord notes</label></div>
+   ${this.sit?`<div class="row sirow">${['Home','Bass','Chords'].map((n,i)=>`<span class="sist">${i+1} · ${n}</span>`).join('')}<button class="btn small" id="siH">Hint</button><button class="btn small" id="siR">Show it</button><button class="btn small" id="siN">New tune</button></div>`:''}<div class="pads" id="flPads" ${this.sit?'hidden':''}>${[5,6,7,8,9,0,1,2,3,4].map(i=>`<div class="pad" style="order:${i<5?i+5:i-5}" data-n="${i}"><span></span></div>`).sort((a,b)=>+a.match(/data-n="(\d)/)[1]-+b.match(/data-n="(\d)/)[1]).join('')}</div>
+   <div class="row flact"><button class="btn primary" id="flGo"></button><button class="btn" id="flBack"></button><span class="row flhand" id="flHand" role="group" aria-label="Which hand to hear"><button class="btn small" data-h="all">Both hands</button><button class="btn small" data-h="L">Left</button><button class="btn small" data-h="R">Right</button></span><label class="small muted" ${this.sit?'hidden':''}><input type="checkbox" id="flG" ${f.guide?'checked':''}> Show chord notes</label></div>
    <div id="flRep"></div></div>
-   <div class="card"><h3>How to practice this</h3><p class="muted">The band repeats the chords, and you play whatever you hear in your head. ${G()?'Play your guitar along with it, or tap the pads. The app can\'t listen to a guitar while the band plays, so tips only come from the pads and frets.':`Use the pads, ${isPhone()?'the keys below':'your piano or the keys below'}, or both. Every pad fits the key, and the gold ones belong to the chord that's sounding.`} When you stop, you get one thing that worked and one to try.</p><p class="muted small">Bluetooth headphones delay the sound, so notes arrive late. The phone's speaker or wired headphones feel much tighter.</p></div>`;
-  this.el.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));const re=()=>{this.halt();this.rep=null;this.take=null;save();this.render()};
-  $('flLoop').onchange=e=>{f.loop=e.target.value;re()};$('flKey').onchange=e=>{f.keys[l.id]=+e.target.value;re()};$('flSp').onchange=e=>{f.sp=+e.target.value;re()};
+   <div class="card"><h3>How to practice this</h3><p class="muted"><b>Solo</b> is for melodies, <b>Comp</b> is for chords and time, and <b>Jam</b> puts your two hands together, the way it feels in a band. <b>Sit in</b> is walking up to a band that's already playing. ${this.sit?'Nothing on the page tells you the key or the chords. You can try notes as much as you like. Home counts when you play the same note three times in a row, the bass and the chords when you play them in their own bar. When you know it all, the piano player leaves the chords to you.':this.mode==='solo'?'The band repeats the chords, and you play whatever you hear in your head.':this.mode==='comp'?'The names above show each chord, and the dots on the keys show one easy way to play it. Listen to the melody and leave it room. Pick a <b>Rhythm</b> and the band\'s piano shows it for two bars before it\'s yours.':'The names above show each chord, and the dots on the keys show one easy way to play it. Turn the bass player off when you want to cover that part too.'} ${this.sit?G()?'The app can\'t hear a guitar while the band plays, so tap your answers on the frets below.':'':G()?'Play your guitar along with it, or tap the pads. The app can\'t listen to a guitar while the band plays, so tips only come from the pads and frets.':`Use the pads, ${isPhone()?'the keys below':'your piano or the keys below'}, or both. ${this.mode==='comp'?'Every pad is a note of the chord that\'s sounding, low to high.':this.mode==='jam'?'The lower pads are chord notes for your left hand, and the upper ones are for the melody.':'Every pad fits the key, and the gold ones belong to the chord that\'s sounding.'}`}${this.sit?'':' When you stop, you get one thing that worked and one to try.'}</p><p class="muted small">Bluetooth headphones delay the sound, so notes arrive late. The phone's speaker or wired headphones feel much tighter.</p></div>`;
+  this.el.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));const re=()=>{this.halt();this.rep=null;this.take=null;this.pick=null;save();this.render()};
+  $('flFe').onchange=e=>{f.feel=e.target.value;f.rhy=null;re()};if($('flRh'))$('flRh').onchange=e=>{f.rhy=e.target.value===''?null:+e.target.value;re()};
+  if(this.sit){$('siL').onchange=e=>{f.lv=+e.target.value;f.tune=null;re()};$('siN').onclick=()=>{const go=this.on;f.tune=sitNew(f.lv,f.tune&&f.tune.k);re();if(go)this.start()};$('siH').onclick=()=>this.sitHint();$('siR').onclick=()=>this.sitTell()}else $('flLoop').onchange=e=>{f.loop=e.target.value;re()};if(!this.sit)$('flKey').onchange=e=>{f.keys[l.id]=+e.target.value;re()};$('flSp').onchange=e=>{f.sp=+e.target.value;re()};
   $('flG').onchange=e=>{f.guide=e.target.checked;save();this.pads(this.l.R[this.now<0?0:this.now%l.R.length]);this.guides()};
-  $('flGo').onclick=()=>{if(this.on)this.stop();else if(this.back){this.halt();this.show()}else this.start()};$('flBack').onclick=()=>this.hear();this.touch();this.show()}
+  $('flGo').onclick=()=>{if(this.on)this.stop();else if(this.back){this.halt();this.show()}else this.start()};$('flBack').onclick=()=>this.hear();this.el.querySelectorAll('#flHand [data-h]').forEach(b=>b.onclick=()=>this.hear(b.dataset.h));this.el.querySelectorAll('[data-fm]').forEach(b=>b.onclick=()=>{f.mode=b.dataset.fm;re()});if($('flBass'))$('flBass').onchange=e=>{f.bass=e.target.checked;re()};if($('flSplit'))$('flSplit').onchange=e=>{S.split=+e.target.value;re()};this.touch();this.show()}
  /* pads answer on touch-down, take several fingers, and can be slid across */
  touch(){const el=$('flPads'),P=new Map();const off=id=>{const c=P.get(id);if(!c)return;P.delete(id);if(![...P.values()].some(z=>z.m===c.m))Input.noteOff(c.m);if(![...P.values()].some(z=>z.p===c.p))c.p.classList.remove('on')};
-  const hit=(id,p,t)=>{const c=P.get(id);if(c&&c.p===p)return;off(id);const m=+p.dataset.m;P.set(id,{p,m});Input.noteOn(m,92,t||performance.now(),'mouse');p.classList.add('on')};
+  const hit=(id,p,t)=>{const c=P.get(id);if(c&&c.p===p)return;off(id);const m=+p.dataset.m;P.set(id,{p,m});this.hh=this.mode==='jam'?+p.dataset.n<5?'L':'R':null;Input.noteOn(m,92,t||performance.now(),'mouse');this.hh=null;p.classList.add('on')};
   el.onpointerdown=e=>{const p=e.target.closest('.pad');if(!p)return;e.preventDefault();try{e.target.releasePointerCapture(e.pointerId)}catch(x){}audio.resume();hit(e.pointerId,p,e.timeStamp)};
   el.onpointermove=e=>{if(!P.has(e.pointerId))return;const q=document.elementFromPoint(e.clientX,e.clientY),p=q&&q.closest&&q.closest('.pad');if(p)hit(e.pointerId,p,e.timeStamp)};
   const up=e=>off(e.pointerId);el.onpointerup=up;el.onpointercancel=up;el.onpointerleave=up;el.oncontextmenu=e=>e.preventDefault()}
 }
+Object.defineProperties(FlowPage.prototype,Object.getOwnPropertyDescriptors(SitIn));
 
 /* ================= VIEWS ================= */
 const App={view:null,trainer:null,unsubs:[]};
@@ -3232,7 +3378,7 @@ function go(view,arg){
 function renderToday(main){
  const midiMsg=G()?(Mic.denied?`<span style="color:var(--warn)">The mic is blocked.</span> <a href="#" onclick="go('setup');return false" style="color:var(--acc)">Open setup</a>`:`🎸 Guitar, one note at a time. <a href="#" onclick="go('setup');return false" style="color:var(--acc)">Tune up and check the mic</a>`):noMidiPhone()?'Play on the keys at the bottom of the screen.':Input.status==='ok'?`<span style="color:var(--good)">✓ ${Input.devices[0]} connected</span>`:`<span style="color:var(--warn)">Piano not detected.</span> <a href="#" onclick="go('setup');return false" style="color:var(--acc)">Open setup</a>`;
  main.innerHTML=`<div class="card"><h2>Hear it → feel where it sits → play it</h2>
-  <p class="muted">Each session mixes your ear skills and leans toward whatever you're weakest at. You move up when 9 of your last 10 are right. Custom settings are for practice on your own and don't change this session.</p>
+  <p class="muted">Each session mixes your ear skills, leans toward whatever you're weakest at, and ends with a few minutes in the band. You move up when 9 of your last 10 are right. Custom settings are for practice on your own and don't change this session.</p>
   <div class="row" style="margin:14px 0 6px"><label>Length <select id="sMin">${[10,15,20,30].map(m=>`<option ${S.sessionMin===m?'selected':''} value="${m}">${m} min</option>`).join('')}</select></label>
   <button class="btn primary" id="sGo">▶ Start today's session</button></div><p class="small">${midiMsg}</p></div>${hidden('warmup')?'':techToday()}${hidden('moves')?'':movesToday()}
   <div class="grid">${playList().map((m,i)=>{const a=Stats.acc(m.id);return`<div class="tile"><div class="eyebrow">${i+1} · ${lvlName(m)}</div><h3 style="margin:0">${m.title}</h3>
