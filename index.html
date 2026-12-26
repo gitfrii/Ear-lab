@@ -29,6 +29,7 @@ nav button{display:block;width:100%;text-align:left;background:none;border:0;col
 nav .two{display:flex}#tabs{display:none}button.logo{background:none;border:0;padding:0;font-family:inherit;color:inherit;cursor:pointer}
 @media(max-height:1040px){body:not(.phone) nav{padding:8px}body:not(.phone) nav button{padding:3px 12px}body:not(.phone) nav .sep{padding:8px 12px 2px}}
 @media(max-height:900px){body:not(.phone) nav{padding:4px 8px}body:not(.phone) nav button{padding:0 12px;font-size:14px;line-height:21px}body:not(.phone) nav .sep{padding:4px 12px 0;font-size:10.5px;line-height:15px}}
+@media(max-height:740px){body:not(.phone) nav{padding:2px 8px}body:not(.phone) nav button{font-size:13px;line-height:17px;border-width:0}body:not(.phone) nav .sep{padding:2px 12px 0;font-size:10px;line-height:12px}}
 nav button:hover{background:var(--panel2);color:var(--text)}
 nav button.active{background:var(--panel2);color:var(--text);box-shadow:inset 3px 0 0 var(--acc)}
 nav .sep{font-size:11px;text-transform:uppercase;letter-spacing:1.2px;color:#5d6470;padding:14px 12px 4px}
@@ -174,6 +175,7 @@ html:has(.phone){touch-action:pan-x pan-y}.phone main *,.phone nav *,.phone head
 .mroll{margin:10px 0 0;overflow-x:auto;-webkit-overflow-scrolling:touch;background:#12151b;border:1px solid var(--line);border-radius:10px}.mroll>div{position:relative;height:108px;min-width:100%}.mroll i{position:absolute;bottom:0;top:0;border-left:1px solid #262c37;padding:91px 0 0 4px;font:11px/14px inherit;font-style:normal;color:var(--muted);pointer-events:none}
 .mb{position:absolute;min-width:0!important;min-height:0!important;padding:0!important;border:0;border-radius:3px;background:#7d8798;cursor:pointer}.mb.mn{background:var(--acc)}.mb.now{background:#fff}.mb.csel{outline:2px solid #fff}
 .mstrip.slim{max-height:112px;margin-top:8px}.phone .mstrip.slim{max-height:62px}
+.phone header{gap:6px!important}.phone header .btn{padding-left:9px;padding-right:9px}
 </style>
 </head>
 <body>
@@ -315,6 +317,7 @@ const Stats={
 };
 
 /* ================= AUDIO ================= */
+const ROOM=0.8;
 const audio={
  ctx:null,master:null,buses:[],timers:[],end:0,hum:0,
  /* until when something is sounding; what is played on the keys doesn't count */
@@ -322,16 +325,18 @@ const audio={
  init(){
   if(this.ctx)return;soundMode('playback');const C=window.AudioContext||window.webkitAudioContext;
   this.ctx=new C({latencyHint:'interactive'});const ctx=this.ctx;
-  this.master=ctx.createGain();this.master.gain.value=S.vol;
-  const comp=ctx.createDynamicsCompressor();comp.threshold.value=-16;comp.ratio.value=3;comp.attack.value=0.004;
-  this.master.connect(comp);comp.connect(ctx.destination);
+  this.master=ctx.createGain();this.master.gain.value=S.vol*ROOM;
+  /* Everything is added up here with room to spare, so two hands with the pedal over a full band stay clean. When it still gets loud,
+     the first stage turns it down slowly, which can't be heard as distortion. The second only catches sudden peaks. */
+  const st=(th,ra,at,re)=>{const c=ctx.createDynamicsCompressor();c.threshold.value=th;c.knee.value=0;c.ratio.value=ra;c.attack.value=at;c.release.value=re;return c},lev=st(-10,4,0.1,1.5),mid=ctx.createGain(),top=st(-2,20,0.003,0.3),out=ctx.createGain();
+  /* browsers lift the sound after each stage by a fixed amount; take that back */
+  mid.gain.value=Math.pow(10,-0.6*7.5/20);out.gain.value=Math.pow(10,-0.6*1.9/20);this.master.connect(lev);lev.connect(mid);mid.connect(top);top.connect(out);out.connect(ctx.destination);
   this.rev=ctx.createConvolver();this.rev.buffer=this.impulse(2.2);
   this.revSend=ctx.createGain();this.revSend.gain.value=0.18;this.revSend.connect(this.rev);this.rev.connect(this.master);
   this.noise=this.makeNoise();
   /* three ways in: what is played on the keys, the app's own music, and the player's takes played back */
   [this.sfx,this.back,this.own]=[0,1,2].map(()=>{const g=ctx.createGain();g.connect(this.master);g.connect(this.revSend);return g});
-  /* recorded notes can be turned up a long way, so a limiter keeps chords from distorting */
-  const lim=ctx.createDynamicsCompressor();lim.threshold.value=-6;lim.knee.value=6;lim.ratio.value=12;lim.attack.value=0.003;lim.release.value=0.35;this.own.disconnect();this.own.connect(lim);lim.connect(this.master);lim.connect(this.revSend);this.setMix(true);
+  this.setMix(true);
  },
  resume(){this.init();if(this.ctx.state!=='running')this.ctx.resume()},
  now(){return this.ctx.currentTime},
@@ -353,25 +358,33 @@ const audio={
   return performance.now()+(t-ctx.currentTime)*1000+((ctx.outputLatency||ctx.baseLatency||0)*1000)},
  /* show a note on the on-screen keys while it sounds. Checked when it plays, so an unanswered question stays dark. */
  show(m,t,dur){const lag=this.ctx.outputLatency||0;this.later(()=>{const T=App.trainer;if(T&&T.dark&&T.dark())return;Kbd.lit(m,true);this.later(()=>Kbd.lit(m,false),this.ctx.currentTime+Math.max(0.08,Math.min(dur,3)))},t+lag)},
+ /* A long take is hundreds of notes. Making them all at once keeps the computer so busy that the sound crackles, so each is made about a second before it is due. */
+ soon(t,fn){if(t<=this.ctx.currentTime+1.6)return fn();this.later(fn,t-1.2)},
  piano(m,t,dur,vel,bus,vis){
   this.mark(t+dur,bus);
   if(bus!==this.sfx)this.show(m,t,vis||dur*0.96);
+  return this.soon(t,()=>this.string(m,t,dur,vel,bus));
+ },
+ string(m,t,dur,vel,bus){
   const ctx=this.ctx,f=mtof(m);vel=Math.max(0.05,Math.min(1,vel==null?0.7:vel));
   const out=ctx.createGain();const peak=0.11*vel;const decay=Math.max(0.35,2.4-(m-40)*0.035);
   out.gain.setValueAtTime(0,t);out.gain.linearRampToValueAtTime(peak,t+0.006);
   out.gain.setTargetAtTime(0,t+0.006,decay);out.gain.setTargetAtTime(0,t+dur,0.08);
   const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.Q.value=0.3;
   lp.frequency.setValueAtTime(Math.min(16000,f*(4+vel*8)),t);lp.frequency.setTargetAtTime(Math.max(f*2,600),t+0.01,decay*0.5);
-  lp.connect(out);out.connect(bus);
+  lp.connect(out);out.connect(bus);try{lp.frequency.automationRate='k-rate'}catch(e){}
+  /* a held note has faded long before a long pedal ends */const end=t+Math.min(dur+0.6,decay*7);
   [[1,1],[2,0.45],[3,0.22],[4,0.12],[5,0.06],[6,0.035]].forEach(([h,a])=>{
    const o=ctx.createOscillator();o.frequency.value=f*h*(1+0.0004*h*h);o.detune.value=(Math.random()-0.5)*4;
-   const g=ctx.createGain();g.gain.value=a;o.connect(g);g.connect(lp);o.start(t);o.stop(t+dur+0.6)});
+   const g=ctx.createGain();g.gain.value=a;o.connect(g);g.connect(lp);o.start(t);o.stop(end)});
   return out;
  },
  chord(ns,t,dur,vel,bus){ns.forEach((m,i)=>this.piano(m,t+i*0.008,dur,vel*(0.9+Math.random()*0.15),bus))},
  bass(m,t,dur,bus,vel=0.8){
   this.mark(t+dur,bus);
-  this.show(m,t,dur*0.96);
+  this.show(m,t,dur*0.96);this.soon(t,()=>this.low(m,t,dur,bus,vel));
+ },
+ low(m,t,dur,bus,vel){
   const ctx=this.ctx,f=mtof(m);const o=ctx.createOscillator();o.type='triangle';o.frequency.value=f;
   const o2=ctx.createOscillator();o2.frequency.value=f;const lp=ctx.createBiquadFilter();lp.type='lowpass';
   lp.frequency.setValueAtTime(900,t);lp.frequency.setTargetAtTime(320,t,0.15);
@@ -715,7 +728,7 @@ const HOME={id:'home',title:'Find Home',
 /* ================= MODULE: FOLLOW ONE =================
    A whole band plays. The player keeps one ear on one instrument and taps when that one changes. Others change too.
    Nothing is played alone until the round has been answered. */
-const FTONE=(m,t,d,g,p,at,fall,bus)=>{audio.mark(t+d,bus);audio.show(m,t,d*0.95);const c=audio.ctx,a=c.createGain();a.gain.setValueAtTime(0,t);a.gain.linearRampToValueAtTime(g,t+at);if(fall)a.gain.setTargetAtTime(g*0.12,t+at,fall);a.gain.setTargetAtTime(0,t+Math.max(d,at+0.01),0.05);a.connect(bus);p.forEach((v,i)=>{if(!v)return;const o=c.createOscillator(),k=c.createGain();o.frequency.value=mtof(m)*(i+1);o.detune.value=(Math.random()-0.5)*5;k.gain.value=v;o.connect(k);k.connect(a);o.start(t);o.stop(t+d+0.4)})};
+const FTONE=(m,t,d,g,p,at,fall,bus)=>{audio.mark(t+d,bus);audio.show(m,t,d*0.95);audio.soon(t,()=>FVOICE(m,t,d,g,p,at,fall,bus))},FVOICE=(m,t,d,g,p,at,fall,bus)=>{const c=audio.ctx,a=c.createGain();a.gain.setValueAtTime(0,t);a.gain.linearRampToValueAtTime(g,t+at);if(fall)a.gain.setTargetAtTime(g*0.12,t+at,fall);a.gain.setTargetAtTime(0,t+Math.max(d,at+0.01),0.05);a.connect(bus);p.forEach((v,i)=>{if(!v)return;const o=c.createOscillator(),k=c.createGain();o.frequency.value=mtof(m)*(i+1);o.detune.value=(Math.random()-0.5)*5;k.gain.value=v;o.connect(k);k.connect(a);o.start(t);o.stop(t+d+0.4)})};
 const FSND={lead:(m,t,d,b,g=1)=>FTONE(m,t,d,0.06*g,[1,0,0.28,0,0.12],0.04,0,b),gtr:(m,t,d,b,g=1)=>FTONE(m,t,d,0.1*g,[1,0.6,0.42,0.3,0.2,0.12,0.08],0.004,0.28,b),str:(m,t,d,b,g=1)=>FTONE(m,t,d,0.022*g,[1,0.6,0.4,0.3,0.2,0.14],0.22,0,b),ep:(m,t,d,b,g=1)=>FTONE(m,t,d,0.085*g,[1,0.12,0.05,0.22],0.006,0.7,b),org:(m,t,d,b,g=1)=>FTONE(m,t,d,0.03*g,[1,0.8,0.5,0.35,0,0.2],0.02,0,b)};
 /* each part: a plain way of playing, clear changes (big) and small ones. x: {b: beat length, r: bass root, v: chord notes around middle C, l: melody notes, i: bar} */
 const FDR=(o={})=>(x,t,b)=>{const B=x.b;(o.k||[0,2]).forEach(k=>audio.kick(t+k*B,b,0.8));(o.s||[1,3]).forEach(k=>o.rim?audio.block(t+k*B,b):audio.snare(t+k*B,b));const n=o.h==null?8:o.h;for(let k=0;k<n;k++)audio.hat(t+k*4*B/n,b,n===16?k%4===0:k%2===0);(o.open||[]).forEach(k=>audio.noiseHit(t+k*B,b,{freq:6500,dur:0.32,gain:0.13}));(o.gh||[]).forEach(k=>audio.noiseHit(t+k*B,b,{type:'bandpass',freq:1900,q:0.7,dur:0.08,gain:0.15}))};
@@ -1073,7 +1086,7 @@ const TRAIN=[HOME,FOL,AUD,PHR,BASS,RHY,CHQ];
 const mixV=k=>{const v=S[k];return typeof v==='number'&&v>=0&&v<=1?v:0.7};
 const mixG=k=>(mixV(k)/0.7)**2;
 /* recorded notes have to be heard over a finished song, which is louder than the app's own music */
-const OWN=2.0;
+const OWN=3.2;
 const Mix={name:'',dip:1,
  /* an iPhone doesn't let a page change how loud a video or audio file is */
  stuck(){const T=App.trainer;return IOS&&App.view==='trans'&&!!T&&!!T.d&&T.d.id!=='tune'},
@@ -3196,7 +3209,8 @@ const lean=(k,id)=>id==='swing'||id==='six'?Math.floor(k)+(Math.abs(k-Math.floor
 /* the nearest place in this feel where a note belongs */
 const feelSnap=(b,id)=>{const f=Math.floor(b);return FEELS[id].sub.concat(1).map(s=>f+s).sort((x,y)=>Math.abs(x-b)-Math.abs(y-b))[0]};
 const rhyOf=(id,b)=>{const r=FEELS[id].rh[FL().rhy];if(!r)return null;const K=r[1].map((s,i)=>[s,r[2][i]]).filter(z=>z[0]<b-0.01);return{n:r[0],s:K.map(z=>z[0]),d:K.map(z=>z[1])}};
-const beatName=(s)=>{const f=Math.floor(s+0.01),r=s-f;return r<0.05?`beat ${f+1}`:r<0.3?`just after beat ${f+1}`:r<0.7?`the "and" of ${f+1}`:`just before beat ${f+2}`};
+/* slow 6/8 is counted 1-la-li */
+const beatName=(s)=>{const f=Math.floor(s+0.01),r=s-f;if(feelId()==='six'&&r>0.05)return`the "${r<0.5?'la':'li'}" of ${f+1}`;return r<0.05?`beat ${f+1}`:r<0.3?`just after beat ${f+1}`:r<0.7?`the "and" of ${f+1}`:`just before beat ${f+2}`};
 function feelDrums(id,b,n,t,bt,o,J,full,big){const at=k=>t+k*bt,S=(k,late=0)=>audio.snare(at(k)+late,o.dr);
  if(id==='swing'){const ride=(k,g)=>audio.noiseHit(at(k)+(k?J():0),o.dr,{freq:6200,dur:0.22,gain:g});for(let k=0;k<b;k++){ride(k,k%2?0.1:0.075);if(k%2)ride(k+2/3,0.06);audio.thump(at(k),o.dr,0.16);if(k%2)audio.hat(at(k),o.dr,true)}if(full&&n%2)audio.noiseHit(at(b-4/3),o.dr,{type:'bandpass',freq:1800,q:0.8,dur:0.08,gain:0.12});if(big)[b-1,b-2/3,b-1/3].forEach(k=>audio.noiseHit(at(k),o.dr,{type:'bandpass',freq:1800,q:0.7,dur:0.12,gain:0.24}));return}
  if(id==='six'){for(let k=0;k<b*3;k++)audio.hat(at(k/3)+(k?J():0),o.dr,k%3===0);for(let k=0;k<b;k++)if(k%2===0)audio.thump(at(k),o.dr,k?0.65:0.9);else S(k);if(full)audio.thump(at(b>2?2-1/3:b-1/3),o.dr,0.45);if(big)[2/3,1/3].forEach(k=>S(b-k));return}
@@ -3469,7 +3483,7 @@ class FlowPage{
  cue(n){const P=this.on&&this.w&&this.w.plan;if(!P||n<0)return;const z=P.S.find(x=>x.a===n);if(z)return this.say(`<b>${CHG[z.k].n}.</b> ${this.mode==='solo'&&z.k==='stop'?'The band hits beat 1, and the gap is yours to fill.':CHG[z.k].s}`);if(P.S.some(x=>x.b===n))return this.say('<b>Everybody back in.</b>');
   if(n===P.N-1)return this.say('Let it ring.');if(n===P.N-5&&!this.blind)return this.say('<b>Last time.</b> Four more bars, then end together on beat 1.');if(P.kind==='trade'&&n<P.N-5){if(n%4===0)this.say(theirs(n)?'🎷 <b>Their turn.</b> Listen for one idea you can use.':'<b>Your turn.</b> Four bars. Answer what you heard.');else if(n%8===3)this.say('🎷 <b>You\'re next.</b>');else if(n%8===7)this.say('<b>Last bar.</b> Leave them room to start.')}}
  beatRow(n){const c=this.el.querySelectorAll('.rcell');if(!c.length||n<0||!this.barsAt[n]&&!this.back)return;const bt=60/this.bpm,sub=FEELS[feelId()].sub,t0=audio.now();c.forEach((x,k)=>audio.later(()=>{c.forEach(y=>y.classList.toggle('now',y===x))},t0+(Math.floor(k/sub.length)+sub[k%sub.length])*bt))}
- rhyRow(){const h=this.rhy;if(!h)return'';const sub=FEELS[feelId()].sub;return`<div class="rstrip" role="img" aria-label="${h.n}: ${h.s.map(beatName).join(', ').replace(/"/g,'')}">${Array.from({length:this.l.b*sub.length},(_,k)=>{const s=Math.floor(k/sub.length)+sub[k%sub.length],on=h.s.some(z=>Math.abs(z-s)<0.03);return`<span class="rcell ${on?'hit':''} ${k%sub.length?'':'bt'}">${k%sub.length?sub.length===2||sub[k%sub.length]===0.5?'&amp;':'·':k/sub.length+1}</span>`}).join('')}</div>`}
+ rhyRow(){const h=this.rhy;if(!h)return'';const sub=FEELS[feelId()].sub;return`<div class="rstrip" role="img" aria-label="${h.n}: ${h.s.map(beatName).join(', ').replace(/"/g,'')}">${Array.from({length:this.l.b*sub.length},(_,k)=>{const s=Math.floor(k/sub.length)+sub[k%sub.length],on=h.s.some(z=>Math.abs(z-s)<0.03);return`<span class="rcell ${on?'hit':''} ${k%sub.length?'':'bt'}">${k%sub.length?sub.length===3?['la','li'][k%3-1]:sub.length===2||sub[k%sub.length]===0.5?'&amp;':'·':k/sub.length+1}</span>`}).join('')}</div>`}
  get blind(){return!!this.l.form&&FL().map===false&&!!this.on&&!(this.now<=(this.peek||-1))}
  mapRow(){const l=this.l;if(!l.form)return'';return`<div class="fform" id="flForm">${l.form.map((p,i)=>`<span data-p="${i}">${p.n}</span>`).join('')}</div>`}
  mapAt(n){const l=this.l,e=$('flForm');if(!l.form||!e)return;const b=this.blind,q=partAt(l,Math.max(0,n)%l.R.length);e.classList.toggle('off',b);$('flWh').style.display=b?'':'none';[...e.children].forEach((x,i)=>{x.classList.toggle('now',n>=0&&!b&&i===q.k);x.classList.toggle('past',n>=0&&!b&&i<q.k)});if(this.on&&n>=0&&!b&&!q.i)this.say(`<b>${q.p.n}</b>${q.n>4?`, ${q.n} bars`:''}`)}
@@ -3604,7 +3618,7 @@ Bus.on('note',e=>{if(Cal.on&&Cal.who!==App.trainer)Cal.stop();if(App.trainer&&!C
 document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{audio.resume();if(b.dataset.nav){if(App.trainer){App.trainer.destroy();App.trainer=null}FlowNav.set(b.dataset.nav)}go(b.dataset.view)});
 $('logoBtn').onclick=()=>go('today');document.addEventListener('pointerdown',e=>{if(Tabs.on&&!e.target.closest('#tabs'))Tabs.open(null)},true);
 $('midiPill').onclick=()=>go('setup');
-$('vol').value=S.vol;$('vol').oninput=e=>{S.vol=+e.target.value;if(audio.master)audio.master.gain.value=S.vol;save()};
+$('vol').value=S.vol;$('vol').oninput=e=>{S.vol=+e.target.value;if(audio.master)audio.master.gain.value=S.vol*ROOM;save()};
 $('micBtn').onclick=async()=>{if(Mic.on)Mic.stop();else{try{await Mic.start();toast(G()?'Mic on. Tap Replay to go again':'Mic on: sing or hum')}catch(e){Mic.denied=true;Mic.label();toast('Mic blocked: allow it in the browser')}}if($('micSt'))$('micSt').textContent=Mic.on?'on':'off'};
 /* A phone only turns a tap into a click while no other finger is on the screen. Someone playing with one hand can't press Stop with the other,
    so taps on buttons are followed here from touch to lift, and pressed for them when the phone doesn't. */
