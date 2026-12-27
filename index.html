@@ -300,7 +300,7 @@ function detectChord(notes){
 const LS='earlab.v1';
 const store=(()=>{try{return JSON.parse(localStorage.getItem(LS))||{}}catch(e){return{}}})();
 store.settings=store.settings||{};store.m=store.m||{};store.sessions=store.sessions||[];
-const S=Object.assign({keyMode:'random',echo:false,calib:0,sessionMin:15,vol:0.8,techMin:8,techAuto:false,inst:'piano',micHold:false,lights:true,litBass:true},store.settings);store.settings=S;
+const S=Object.assign({keyMode:'random',echo:false,calib:0,sessionMin:15,vol:0.8,techMin:8,techAuto:false,inst:'piano',micHold:false,slide:true,lights:true,litBass:true},store.settings);store.settings=S;
 function save(){try{localStorage.setItem(LS,JSON.stringify(store))}catch(e){}}
 function pickKey(){return S.keyMode==='random'?randInt(0,11):+S.keyMode}
 
@@ -645,6 +645,7 @@ const Awake={l:null,want:false,async on(){if(!this.want||this.l||!navigator.wake
 /* ================= KEYBOARD OR FRETBOARD DISPLAY ================= */
 const isB=m=>[1,3,6,8,10].includes(pc(m));
 const STR=[64,59,55,50,45,40],FRETS=12;
+const WHITES=[];for(let m=21;m<=108;m++)if(!isB(m))WHITES.push(m);
 const Kbd={els:{},mini:{},held:{},targets:new Set(),lo:53,litN:{},meN:{},lowN:{},
  build(){const el=$('kbd'),mn=$('mini');el.innerHTML='';mn.innerHTML='';this.els={};this.mini={};this.pick={};
   el.className=G()?'fret':isPhone()?'keys2':'';mn.style.display=!G()&&isPhone()?'':'none';
@@ -652,7 +653,7 @@ const Kbd={els:{},mini:{},held:{},targets:new Set(),lo:53,litN:{},meN:{},lowN:{}
   else if(isPhone()){let hi=this.lo,w=0;for(let m=this.lo;w<15;m++)if(!isB(m)){w++;hi=m}this.hi=hi;this.keys(el,this.lo,hi,this.els);this.keys(mn,21,108,this.mini,true);
    const W=[];for(let m=21;m<=108;m++)if(!isB(m))W.push(m);const v=document.createElement('i');v.className='view';v.style.left=W.indexOf(this.lo)/52*100+'%';v.style.width=15/52*100+'%';mn.appendChild(v)}
   else this.keys(el,21,108,this.els);
-  this.paint();const T=App.trainer;if(T&&T.guides)T.guides()},
+  this.back()},
  keys(el,lo,hi,els,mini){let whites=0;for(let m=lo;m<=hi;m++)if(!isB(m))whites++;const ww=100/whites;let wi=0;
   for(let m=lo;m<=hi;m++){const d=document.createElement('div');
    if(isB(m)){d.className='bk';d.style.left=(wi*ww-ww*0.3)+'%';d.style.width=(ww*0.6)+'%'}
@@ -681,12 +682,29 @@ const Kbd={els:{},mini:{},held:{},targets:new Set(),lo:53,litN:{},meN:{},lowN:{}
   else t.forEach(m=>this.each(m,d=>d.classList.add('target')));
   Object.keys({...this.litN,...this.meN,...this.lowN}).forEach(m=>{const a=this.litN[m],b=this.meN[m],l=this.lowN[m];if(a||b||l)this.each(m,d=>{d.classList.add('lit');if(b)d.classList.add('me');else if(!a)d.classList.add('low')})})},
  clear(){this.targets.clear();this.pick={};document.querySelectorAll('#kbdWrap .target').forEach(d=>{d.classList.remove('target');const b=d.querySelector('b');if(b)b.textContent=''})},
- touch(){const el=$('kbd'),P=new Map();
-  el.addEventListener('pointerdown',e=>{const k=e.target.closest('[data-m]');if(!k)return;const m=+k.dataset.m;audio.resume();if(Mic.stream&&(G()||Mic.ear==='hum')){Mic.deaf=performance.now()+1300}P.set(e.pointerId,m);if(G())this.pick[m]=k;Input.noteOn(m,90,e.timeStamp||performance.now(),'mouse')});
-  const up=e=>{const m=P.get(e.pointerId);if(m!=null){P.delete(e.pointerId);if(![...P.values()].includes(m))Input.noteOff(m,e.timeStamp)}};
-  el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);el.addEventListener('pointerleave',up);
-  el.addEventListener('contextmenu',e=>e.preventDefault());
-  $('mini').addEventListener('pointerdown',e=>{const r=$('mini').getBoundingClientRect(),W=[];for(let m=21;m<=108;m++)if(!isB(m))W.push(m);const i=Math.round((e.clientX-r.left)/r.width*52-7.5);this.view(W[Math.max(0,Math.min(37,i))])})}
+ /* Taps, and a held finger sliding over the keys: every key it passes sounds, up or down. A slide starts after a clear movement, so a wobbly tap stays one note. */
+ touch(){const el=$('kbd'),mn=$('mini'),P=new Map(),BL=['bk','fc','wk'];
+  /* the keys under a point, black ones first; measured again when the keys have been redrawn */
+  const at=(box,x,y)=>{if(!box._k||box._k[0].e.parentNode!==box||box._w!==box.offsetWidth){box._w=box.offsetWidth;const o=box.getBoundingClientRect();box._k=[...box.querySelectorAll('[data-m]')].map(e=>{const r=e.getBoundingClientRect();return{e,m:+e.dataset.m,l:r.left-o.left,r:r.right-o.left,t:r.top-o.top,b:r.bottom-o.top,n:BL.findIndex(c=>e.classList.contains(c))}}).sort((a,b)=>a.n-b.n)}
+   return box._k.find(k=>x>=k.l&&x<k.r&&y>=k.t&&y<k.b)};
+  const on=(f,k,t)=>{const old=f.m;f.m=k.m;if(G())this.pick[k.m]=k.e;if(Mic.stream&&(G()||Mic.ear==='hum'))Mic.deaf=performance.now()+1300;if(![...P.values()].some(z=>z!==f&&z.m===k.m))Input.noteOn(k.m,90,t,'mouse');if(old!=null)off(old,t)};
+  const off=(m,t)=>{if(![...P.values()].some(z=>z.m===m))Input.noteOff(m,t)};
+  const move=(f,e)=>{const o=f.box.getBoundingClientRect(),x=e.clientX-o.left,y=Math.max(1,Math.min(o.height-2,e.clientY-o.top)),t=e.timeStamp||performance.now();
+   if(!f.go){if(!S.slide||G()||Math.hypot(e.clientX-f.x0,e.clientY-f.y0)<12)return;f.go=true}
+   /* a quick finger jumps over keys between two reports: walk the way it went, but no faster than a hand can run */
+   const n=Math.max(1,Math.ceil(Math.abs(x-f.x)/3)),L=[];for(let i=1;i<=n;i++){const k=at(f.box,f.x+(x-f.x)*i/n,f.y+(y-f.y)*i/n),z=L.length?L[L.length-1].m:f.m;if(k&&k.m!==z)L.push(k)}
+   const max=Math.max(1,Math.round((t-f.t)/18)),M=L.length<=max?L:Array.from({length:max},(_,i)=>L[Math.round((i+1)*L.length/max)-1]);M.forEach((k,i)=>on(f,k,f.t+(t-f.t)*(i+1)/M.length));f.x=x;f.y=y;if(M.length||t-f.t>60)f.t=t};
+  const down=e=>{if(e.button>0)return;const box=el,o=box.getBoundingClientRect(),x=e.clientX-o.left,y=e.clientY-o.top,t=e.timeStamp||performance.now(),k=at(box,x,y);if(!k)return;audio.resume();try{box.setPointerCapture(e.pointerId)}catch(z){}
+   const f={box,x,y,x0:e.clientX,y0:e.clientY,t,m:null,go:false};P.set(e.pointerId,f);on(f,k,t)};
+  const up=e=>{const f=P.get(e.pointerId);if(!f)return;P.delete(e.pointerId);off(f.m,e.timeStamp||performance.now())};
+  el.addEventListener('pointerdown',down);el.addEventListener('pointermove',e=>{const f=P.get(e.pointerId);if(f)move(f,e)});['pointerup','pointercancel','lostpointercapture'].forEach(n=>el.addEventListener(n,up));el.addEventListener('contextmenu',e=>e.preventDefault());
+  /* the small map only moves the keys, without a sound: hold the frame and slide it, or tap somewhere else to jump there */
+  let D=null;const w=()=>mn.offsetWidth/52,to=i=>this.shift(Math.max(0,Math.min(37,i)));
+  mn.addEventListener('pointerdown',e=>{if(e.button>0)return;try{mn.setPointerCapture(e.pointerId)}catch(z){}const x=e.clientX-mn.getBoundingClientRect().left,i=WHITES.indexOf(this.lo),inside=x>=i*w()&&x<=(i+15)*w();if(!inside)to(x/w()-7.5);D={id:e.pointerId,x:e.clientX,i:WHITES.indexOf(this.lo)}});
+  mn.addEventListener('pointermove',e=>{if(D&&e.pointerId===D.id)to(D.i+(e.clientX-D.x)/w())});['pointerup','pointercancel','lostpointercapture'].forEach(n=>mn.addEventListener(n,e=>{if(!D||e.pointerId!==D.id)return;D=null;this.shift(WHITES.indexOf(this.lo))}));mn.addEventListener('contextmenu',e=>e.preventDefault())},
+ /* the frame follows the finger exactly, the keys move one white key at a time */
+ shift(i){const v=$('mini').querySelector('.view'),lo=WHITES[Math.round(i)];if(v)v.style.left=i/52*100+'%';if(lo===this.lo)return;this.lo=lo;this.hi=WHITES[Math.round(i)+14];const el=$('kbd');el.innerHTML='';this.els={};this.keys(el,lo,this.hi,this.els);this.back()},
+ back(){Object.keys(this.held).forEach(m=>this.each(+m,d=>d.classList.add('on')));this.paint();const T=App.trainer;if(T&&T.guides)T.guides()}
 };
 
 /* ================= UI HELPERS ================= */
@@ -2007,7 +2025,7 @@ function refreshNav(){document.body.classList.toggle('phone',isPhone());document
  $('instBtn').innerHTML=(G()?'🎸<span> Guitar</span>':'🎹<span> Piano</span>');$('instBtn').title='Switch to '+(G()?'piano':'guitar');
  document.querySelectorAll('[data-inst]').forEach(b=>{const on=b.dataset.inst===S.inst;b.classList.toggle('csel',on);b.setAttribute('aria-pressed',on)});
  $('startTip').innerHTML=G()?'Your '+(isPhone()?'phone':'browser')+' will ask to use the microphone. Choose <b>Allow</b>, so the app can hear your guitar. Nothing is recorded or sent anywhere.'
-  :isPhone()?'Play on the keys at the bottom of the screen. The strip above them moves you up and down the piano.'+(navigator.requestMIDIAccess?' You can also connect a piano by USB.':'')
+  :isPhone()?'Play on the keys at the bottom of the screen. Slide a finger over them to run up and down. Slide the small map above them to move along the piano.'+(navigator.requestMIDIAccess?' You can also connect a piano by USB.':'')
   :'Plug your piano in by USB, then press Start. Chrome will ask to allow MIDI devices; choose <b>Allow</b>.<br>No piano handy? Click the on-screen keys or use your computer keyboard (A W S E D F T G Y H U J K · Z/X change octave).'}
 function setInst(v,quiet){if(S.inst===v)return;S.inst=v;save();if(audio.ctx)audio.stopAll();Mic.stop();Mic.denied=false;Kbd.targets.clear();Kbd.held={};refreshNav();Kbd.build();if(quiet)return;
  toast(v==='guitar'?'Guitar: the app listens through the mic':'Piano: play the keys');if(v==='guitar')Mic.start().catch(()=>{Mic.denied=true;Mic.label()});
@@ -3883,7 +3901,7 @@ const Cal={on:false,who:null,tm:0,
    if(d.length<5)return this.say('Not enough notes. Try again and play one key on each click.');const med=d[d.length>>1];if(d[d.length-2]-d[1]>160)return this.say('Those were too uneven to measure. Try again with one key, right on the clicks.');this.set(med);this.say(`Done. New recordings are now moved ${S.calib<0?'later':'earlier'} by ${Math.abs(S.calib)} ms.`);if(done)done()},(t0+12*beat+0.5-audio.now())*1000)}};
 function renderSetup(main){
  main.innerHTML=`<div class="card"><h2>Setup &amp; piano check</h2>
-  <h3 style="margin-top:12px">1 · Connect your piano</h3>${noMidiPhone()?'<p class="muted small">This phone\'s browser can\'t connect to a piano by USB, so play on the keys at the bottom of the screen. The strip above them moves you up and down. To use a USB piano, open Ear Lab on a computer in Chrome or Edge.</p><p class="small muted">No sound? <button class="btn small" id="pFix">Restart the sound</button></p></div><div style="display:none">':''}
+  <h3 style="margin-top:12px">1 · Connect your piano</h3>${noMidiPhone()?'<p class="muted small">This phone\'s browser can\'t connect to a piano by USB, so play on the keys at the bottom of the screen. Slide the small map above them to move along the piano. To use a USB piano, open Ear Lab on a computer in Chrome or Edge.</p><p class="small muted">No sound? <button class="btn small" id="pFix">Restart the sound</button></p></div><div style="display:none">':''}
   <ol class="muted small"><li>Connect the piano's USB port (usually a square Type-B plug) to the computer and turn the piano on.</li>
   <li>Use <b>Chrome or Edge</b>. When asked to allow MIDI devices, click <b>Allow</b>.</li>
   <li>If the piano was plugged in after the page opened, press Reconnect.</li></ol>
@@ -3899,11 +3917,12 @@ function renderSetup(main){
   <p>Mic: <b id="micSt">${Mic.on?'on':'off'}</b></p></div>
   <div class="card"><h3>5 · Practice settings</h3><label>Keys <select id="keyMode"><option value="random">Random key every time (recommended)</option>${KEYN.map((k,i)=>`<option value="${i}">Always ${k}</option>`).join('')}</select></label>
   <p style="margin-bottom:0"><label><input type="checkbox" id="keyLit" ${S.lights?'checked':''}> Light up the keys while the app plays</label><br><span class="small muted">Blue is the app and gold is you. The keys stay dark while you're still finding the answer by ear.</span></p>
-  <p style="margin-bottom:0"><label><input type="checkbox" id="bassLit" ${S.litBass?'checked':''} ${S.lights?'':'disabled'}> Light up the bass notes too</label> <span class="small muted">(in purple)</span></p></div>`;
+  <p><label><input type="checkbox" id="bassLit" ${S.litBass?'checked':''} ${S.lights?'':'disabled'}> Light up the bass notes too</label> <span class="small muted">(in purple)</span></p>
+  <p style="margin-bottom:0"><label><input type="checkbox" id="slideOn" ${S.slide?'checked':''}> Slide a finger over the on-screen keys to play them</label> <span class="small muted">${isPhone()?'(the small map above them always just moves you along)':'(or drag with the mouse)'}</span></p></div>`;
  const upd=()=>{$('stMidi').textContent=Input.status==='ok'?'Connected: '+Input.devices.join(', '):Input.status==='none'?'No MIDI device found':Input.status==='denied'?'Blocked: allow MIDI in the browser\'s site settings (lock icon in the address bar)':Input.status==='unsupported'?'This browser has no Web MIDI. Use Chrome or Edge.':'Not started'};upd();
  $('keyMode').value=S.keyMode;$('keyMode').onchange=e=>{S.keyMode=e.target.value;save()};
  if($('pFix'))$('pFix').onclick=()=>{audio.restart();audio.piano(60,audio.now()+0.1,1.2,0.7,audio.sfx)};
- $('reMidi').onclick=()=>Input.initMIDI().then(upd);$('echo').onchange=e=>{S.echo=e.target.checked;save()};$('keyLit').onchange=e=>{S.lights=e.target.checked;save();$('bassLit').disabled=!S.lights;if(!S.lights)Kbd.dark()};$('bassLit').onchange=e=>{S.litBass=e.target.checked;save();Kbd.dark()};
+ $('reMidi').onclick=()=>Input.initMIDI().then(upd);$('echo').onchange=e=>{S.echo=e.target.checked;save()};$('slideOn').onchange=e=>{S.slide=e.target.checked;save()};$('keyLit').onchange=e=>{S.lights=e.target.checked;save();$('bassLit').disabled=!S.lights;if(!S.lights)Kbd.dark()};$('bassLit').onchange=e=>{S.litBass=e.target.checked;save();Kbd.dark()};
  const mon=()=>{const r=Input.recent.slice(-12);$('mon').innerHTML=r.map(x=>`<div class="n"><div class="v" style="height:${Math.round(x.vel/127*50)+2}px"></div>${nn(x.note)}<br><span class="muted">${x.vel}</span></div>`).join('');
   const v=Input.recent.slice(-30).map(x=>x.vel);if(v.length>=12){const sd=Math.sqrt(avg(v.map(x=>(x-avg(v))**2)));
    $('velMsg').innerHTML=sd<3?'<span style="color:var(--warn)">⚠ Every note arrives at almost the same loudness. Touch response looks <b>off</b>. Turn it on in the piano\'s settings so the app can judge your dynamics.</span>':`<span style="color:var(--good)">✓ Touch response works</span> (velocity ${Math.min(...v)}–${Math.max(...v)}).`}};
