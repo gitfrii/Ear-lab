@@ -790,7 +790,7 @@ const FOL={id:'fol',title:'Follow One',
     if(x>=c+0.02&&x<c+2)return over(true,`You caught it. ${what}`);
     if(D)return over(false,`That was ${FINS[D].it}: ${ch[D].f[1]}. ${what}`);
     over(false,x<c?`Nothing had changed in ${F.it} yet when you tapped in bar ${b}. ${what}`:`You were late. ${what}`)},
-   key(){run?me.tap():go1()},
+   key(){run?me.tap():go1()},begin(){if(!run)go1()},
    replay(){if(done)return play(0,N,false);go1()},
    hint(){api.setStatus('Hint: '+F.tip)},
    reveal(){if(!done)over(false,`${cap(F.it)} changed in bar ${c+1}: ${ch[who].f[1]}.`)}
@@ -1131,7 +1131,8 @@ class Trainer{
   $('tReplay').onclick=()=>this.replay();$('tHint').onclick=()=>this.item&&this.item.hint&&!this.done&&this.item.hint();
   $('tReveal').onclick=()=>{if(!this.done&&this.item&&this.item.reveal)this.item.reveal()};
   $('tAuto').checked=!!S.auto;$('tAuto').onchange=e=>{S.auto=e.target.checked;save();e.target.blur();if(S.auto&&this.done&&this.right)this.wait();else this.stay()};
-  $('tBody').addEventListener('click',e=>{if(!e.target.closest('#tNext,#tAutoBox'))this.stay()});
+  /* the click that gave the answer arrives here too, after the countdown has begun: only a later touch keeps the page */
+  $('tBody').addEventListener('click',e=>{if(e.timeStamp>=(this.doneAt||0)&&!e.target.closest('#tNext,#tAutoBox'))this.stay()});
   $('tGear').onclick=()=>this.gear();$('tNext').onclick=()=>this.next();$('tLevel').onchange=e=>{Stats.setLevel(this.mod.id,+e.target.value);this.newItem(this.mod)};
  }
  eyebrow(){if(!$('tEyebrow'))return;$('tEyebrow').textContent=this.session?`Daily session · ${this.session.left()} left · ${this.session.log.length} done`:this.mod.eyebrow||'Training'}
@@ -1142,15 +1143,15 @@ class Trainer{
   ['tPrompt','tStatus','tAnswers','tExtra'].forEach(id=>$(id).innerHTML='');$('tFeedback').className='feedback';$('tFeedback').innerHTML='';$('tBody').classList.remove('done');$('tHint').disabled=$('tReveal').disabled=false;$('tNext').textContent='Skip';
   this.head();$('tSet').style.display=set?'':'none';$('tBody').style.display=set?'none':'';if(set){this.item=null;setKey(null);this.panel();return}
   const lvl=Stats.level(this.mod.id),cu=this.cust();this.item=this.mod.newItem(lvl,cu?cfgOf(this.mod):null);this.item.level=lvl;this.item.custom=cu;setKey(this.item.tonic,this.item.keyLabel);
-  $('tHint').style.display=this.item.hint?'':'none';$('tReveal').style.display=this.item.reveal?'':'none';this.item.start(this.api());/* the band starts by itself too */if(auto&&this.item.key)this.item.key()}
+  $('tHint').style.display=this.item.hint?'':'none';$('tReveal').style.display=this.item.reveal?'':'none';this.item.start(this.api());/* the band starts by itself too */if(auto&&this.item.begin)this.item.begin()}
  /* after a right answer the next one comes by itself, once the answer has been heard. Playing along holds it back, touching anything keeps the page. */
- wait(more){this.stay();let at=performance.now()+2200+(more||0);const max=at+6000;const f=()=>{const n=performance.now();if(Input.held.size||n-this.noteAt<300)at=Math.max(at,n+1800);const left=Math.max(at-n,Math.min(Stop.left()*1000+500,max-n)),b=$('tNext');if(!b||!this.done)return this.stay();if(left<=0&&!document.hidden){this.stay();this.moving=true;return this.next()}const t=`Next in ${Math.max(1,Math.ceil(left/1000))}`;if(b.textContent!==t)b.textContent=t};this.at=setInterval(f,100);f()}
+ wait(more){this.stay();let at=performance.now()+2200+(more||0);const max=at+6000;const f=()=>{const n=performance.now();if(Input.held.size&&n-this.noteAt<8000||n-this.noteAt<300)at=Math.max(at,n+1800);const left=Math.max(at-n,Math.min(Stop.left()*1000+500,max-n)),b=$('tNext');if(!b||!this.done)return this.stay();if(left<=0&&!document.hidden){this.stay();this.moving=true;return this.next()}const t=`Next in ${Math.max(1,Math.ceil(left/1000))}`;if(b.textContent!==t)b.textContent=t};this.at=setInterval(f,100);f()}
  stay(){if(!this.at)return;clearInterval(this.at);this.at=0;const b=$('tNext');if(b&&this.done)b.textContent='Next'}
  api(){return{setPrompt:h=>{$('tPrompt').innerHTML=h},setStatus:h=>{if($('tStatus'))$('tStatus').innerHTML=h},
   setAnswers:list=>{const box=$('tAnswers');box.innerHTML='';list.forEach(o=>{const b=document.createElement('button');b.className='btn ans';b.dataset.v=o.value;b.dataset.l=o.label;const t=document.createElement('span');t.className='al';t.textContent=o.label;b.appendChild(t);if(o.sub){const u=document.createElement('small');u.textContent=o.sub;b.appendChild(u)}b.onclick=()=>this.item&&this.item.onButton&&this.item.onButton(o.value,b);box.appendChild(b)})},
   setExtra:list=>{const box=$('tExtra');if(!box)return;box.innerHTML='';list.filter(Boolean).forEach(o=>{const b=document.createElement('button');b.className='btn small'+(o.cls?' '+o.cls:'');b.textContent=o.label;b.onclick=o.fn;box.appendChild(b)})},
   finish:r=>this.finish(r)}}
- finish(r){if(this.done||!$('tFeedback'))return;this.done=true;this.right=!!r.correct;Mic.rest();$('tExtra').querySelectorAll('.ready').forEach(b=>b.remove());const undo=G()&&this.viaMic&&!r.correct?JSON.stringify(Stats.mod(this.mod.id)):null;$('tStatus').innerHTML='';const change=this.item.custom?(recordCustom(this.mod,r.correct),0):Stats.record(this.mod,this.item.level,r.correct);this.tally.n++;if(r.correct)this.tally.c++;
+ finish(r){if(this.done||!$('tFeedback'))return;this.done=true;this.doneAt=performance.now();this.right=!!r.correct;Mic.rest();$('tExtra').querySelectorAll('.ready').forEach(b=>b.remove());const undo=G()&&this.viaMic&&!r.correct?JSON.stringify(Stats.mod(this.mod.id)):null;$('tStatus').innerHTML='';const change=this.item.custom?(recordCustom(this.mod,r.correct),0):Stats.record(this.mod,this.item.level,r.correct);this.tally.n++;if(r.correct)this.tally.c++;
   const L=Stats.level(this.mod.id);const fb=$('tFeedback');fb.className='feedback show '+(r.correct?'good':'bad');
   fb.innerHTML=`<div class="verdict">${r.correct?'✓ Got it':'✗ Not this time'}</div>${r.feedback||''}<div class="row" id="tAfter" style="margin-top:10px"></div>${change>0?`<div class="lvlmsg up">⬆ Moving up! Now ${lvlName(this.mod)}: ${this.mod.levels[L-1]}</div>`:''}${change<0?`<div class="lvlmsg down">Stepping back to ${lvlName(this.mod)} to rebuild.</div>`:''}${this.mod.after?this.mod.after(!!this.session):''}`;
   $('tBody').classList.add('done');$('tHint').disabled=$('tReveal').disabled=true;$('tNext').textContent='Next';$('tNext').focus();const ex=[...$('tExtra').children];if(ex.length)$('tAfter').append(...ex);else $('tAfter').remove();/* once answered, the choices turn into play buttons; the score is already recorded */
