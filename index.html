@@ -1145,8 +1145,9 @@ class Trainer{
   const lvl=Stats.level(this.mod.id),cu=this.cust();this.item=this.mod.newItem(lvl,cu?cfgOf(this.mod):null);this.item.level=lvl;this.item.custom=cu;setKey(this.item.tonic,this.item.keyLabel);
   $('tHint').style.display=this.item.hint?'':'none';$('tReveal').style.display=this.item.reveal?'':'none';this.item.start(this.api());/* the band starts by itself too */if(auto&&this.item.begin)this.item.begin()}
  /* after a right answer the next one comes by itself, once the answer has been heard. Playing along holds it back, touching anything keeps the page. */
- wait(more){this.stay();let at=performance.now()+2200+(more||0);const max=at+6000;const f=()=>{const n=performance.now();if(Input.held.size&&n-this.noteAt<8000||n-this.noteAt<300)at=Math.max(at,n+1800);const left=Math.max(at-n,Math.min(Stop.left()*1000+500,max-n)),b=$('tNext');if(!b||!this.done)return this.stay();if(left<=0&&!document.hidden){this.stay();this.moving=true;return this.next()}const t=`Next in ${Math.max(1,Math.ceil(left/1000))}`;if(b.textContent!==t)b.textContent=t};this.at=setInterval(f,100);f()}
- stay(){if(!this.at)return;clearInterval(this.at);this.at=0;const b=$('tNext');if(b&&this.done)b.textContent='Next'}
+ wait(more){this.stay();let at=performance.now()+2200+(more||0);const max=at+6000;const f=()=>{const n=performance.now();if(Input.held.size&&n-this.noteAt<8000||n-this.noteAt<300)at=Math.max(at,n+1800);const left=Math.max(at-n,Math.min(Stop.left()*1000+500,max-n)),b=$('tNext');if(!b||!this.done)return this.stay();if(left<=0&&!document.hidden){this.stay();this.moving=true;return this.next()}const t=`${this.nxt()} in ${Math.max(1,Math.ceil(left/1000))}`;if(b.textContent!==t)b.textContent=t};this.at=setInterval(f,100);f()}
+ stay(){if(!this.at)return;clearInterval(this.at);this.at=0;const b=$('tNext');if(b&&this.done)b.textContent=this.nxt()}
+ nxt(){const x=!this.session&&this.mod.nx;return x?x==='moves'?'Chord moves':'Next step':'Next'}
  api(){return{setPrompt:h=>{$('tPrompt').innerHTML=h},setStatus:h=>{if($('tStatus'))$('tStatus').innerHTML=h},
   setAnswers:list=>{const box=$('tAnswers');box.innerHTML='';list.forEach(o=>{const b=document.createElement('button');b.className='btn ans';b.dataset.v=o.value;b.dataset.l=o.label;const t=document.createElement('span');t.className='al';t.textContent=o.label;b.appendChild(t);if(o.sub){const u=document.createElement('small');u.textContent=o.sub;b.appendChild(u)}b.onclick=()=>this.item&&this.item.onButton&&this.item.onButton(o.value,b);box.appendChild(b)})},
   setExtra:list=>{const box=$('tExtra');if(!box)return;box.innerHTML='';list.filter(Boolean).forEach(o=>{const b=document.createElement('button');b.className='btn small'+(o.cls?' '+o.cls:'');b.textContent=o.label;b.onclick=o.fn;box.appendChild(b)})},
@@ -1154,12 +1155,12 @@ class Trainer{
  finish(r){if(this.done||!$('tFeedback'))return;this.done=true;this.doneAt=performance.now();this.right=!!r.correct;Mic.rest();$('tExtra').querySelectorAll('.ready').forEach(b=>b.remove());const undo=G()&&this.viaMic&&!r.correct?JSON.stringify(Stats.mod(this.mod.id)):null;$('tStatus').innerHTML='';const change=this.item.custom?(recordCustom(this.mod,r.correct),0):Stats.record(this.mod,this.item.level,r.correct);this.tally.n++;if(r.correct)this.tally.c++;
   const L=Stats.level(this.mod.id);const fb=$('tFeedback');fb.className='feedback show '+(r.correct?'good':'bad');
   fb.innerHTML=`<div class="verdict">${r.correct?'✓ Got it':'✗ Not this time'}</div>${r.feedback||''}<div class="row" id="tAfter" style="margin-top:10px"></div>${change>0?`<div class="lvlmsg up">⬆ Moving up! Now ${lvlName(this.mod)}: ${this.mod.levels[L-1]}</div>`:''}${change<0?`<div class="lvlmsg down">Stepping back to ${lvlName(this.mod)} to rebuild.</div>`:''}${this.mod.after?this.mod.after(!!this.session):''}`;
-  $('tBody').classList.add('done');$('tHint').disabled=$('tReveal').disabled=true;$('tNext').textContent='Next';$('tNext').focus();const ex=[...$('tExtra').children];if(ex.length)$('tAfter').append(...ex);else $('tAfter').remove();/* once answered, the choices turn into play buttons; the score is already recorded */
+  $('tBody').classList.add('done');$('tHint').disabled=$('tReveal').disabled=true;$('tNext').textContent=this.nxt();$('tNext').focus();const ex=[...$('tExtra').children];if(ex.length)$('tAfter').append(...ex);else $('tAfter').remove();/* once answered, the choices turn into play buttons; the score is already recorded */
   const it=this.item;if(it.hear){document.querySelectorAll('#tAnswers .btn.ans').forEach(b=>{const l=b.querySelector('.al');l.textContent='▶ '+l.textContent;b.title='Hear this chord on the same root';b.onclick=()=>{$('tStatus').innerHTML='🔊 '+it.hear(b.dataset.v)}});$('tStatus').textContent='Tap any choice to hear it on the same root.'}
   if(change)this.modes();this.score();if(this.session)this.session.record(this.mod.id,r.correct);
   if(undo){const b=document.createElement('button');b.className='btn small';b.textContent='The mic misheard me';b.onclick=()=>{modStore(this.mod.id)[this.mod.id]=JSON.parse(undo);save();this.tally.n--;if(this.session)this.session.log.pop();toast('Not counted. Here\'s a new one');this.newItem()};let box=$('tAfter');if(!box){box=document.createElement('div');box.className='row';box.id='tAfter';box.style.marginTop='10px';fb.appendChild(box)}box.appendChild(b)}
-  if(isPhone())fb.scrollIntoView({block:'nearest'});if(S.auto&&r.correct)this.wait(change?1500:0)}
- next(){if(this.session)this.session.next();else this.newItem()}
+  if(isPhone())fb.scrollIntoView({block:'nearest'});if(S.auto&&r.correct)this.wait(change?1500:!this.session&&this.mod.nx?2500:0)}
+ next(){const x=!this.session&&this.done&&this.mod.nx;if(x){this.mod.nx=null;return x==='moves'?go('moves'):openStep(x)}if(this.session)this.session.next();else this.newItem()}
  replay(){if(this.item&&this.item.replay)this.item.replay()}
  dark(){return!this.done}
  spaceKey(){if(this.open){$('tGo').click();return}if(!this.done&&this.item&&this.item.key)return this.item.key();if(this.done)this.next();else this.replay()}
@@ -1358,38 +1359,41 @@ function zoomKeys(list,two,range){const all=range||list;let lo=Math.min(...all.m
  for(let m=lo;m<=hi;m++){const b=isB(m);h+=`<div class="zk ${b?'zb':'zw'}" data-z="${m}" style="left:${b?i*w-w*0.31:i*w}%;width:${b?w*0.62:w}%"><span class="zl">${Object.values(lab[m]||{}).map(n=>`<em class="${n.h}">${n.f}</em>`).join('')}${!b&&pc(m)===0?`<small>C${m/12-1}</small>`:''}</span></div>`;if(!b)i++}
  return`<div class="zoom">${h}</div>${two?'<div class="muted small zkey"><em class="R">1</em> right hand <em class="L">1</em> left hand</div>':''}`}
 class TechTrainer{
- constructor(el,areaId,warm){this.el=el;this.warm=warm||null;this.phase='idle';this.setArea(warm?warm.areas[0]:techAreas().find(a=>a.id===areaId)||TAREAS[0],!!warm);
+ constructor(el,areaId,warm,les){this.el=el;this.warm=warm||null;this.les=les||null;this.tap=!!les&&noMidiPhone();this.phase='idle';this.setArea(warm?warm.areas[0]:techAreas().find(a=>a.id===areaId)||TAREAS[0],!!warm);
   if(warm)this.timer=setInterval(()=>this.eyebrow(),1000);
   this.off=Bus.on('noteoff',e=>{if(this.phase==='play')this.offs.push({note:e.note,time:(e.time||performance.now())-S.calib})})}
  setArea(a,advance){this.a=a;this.s=techSel(a);if(advance&&atGoal(a,this.s))this.s=techNextUp(a);this.load()}
- load(){this.halt();const a=this.a,s=this.s;TS().sel[a.id]={...s};TS().area=a.id;save();this.ex=buildEx(a.id,s.pat,s.key,s.hand);this.render()}
+ load(){this.halt();const a=this.a,s=this.s;TS().sel[a.id]={...s};if(!this.les)TS().area=a.id;save();this.ex=buildEx(a.id,s.pat,s.key,s.hand);this.render()}
  halt(){this.phase='idle';audio.stopAll();Kbd.clear('target')}
- eyebrow(){const e=$('xEye');if(e)e.textContent=this.warm?`Technique warm-up · ${this.warm.left()} left · part ${this.warm.i+1} of ${this.warm.areas.length}`:'Technique'}
+ eyebrow(){const e=$('xEye');if(e)e.textContent=this.warm?`Technique warm-up · ${this.warm.left()} left · part ${this.warm.i+1} of ${this.warm.areas.length}`:this.les?lessonEye(this.les):'Technique'}
  kn(k){return tkName(k+(this.ex.P.minor?'m':''))}
  bpm(){return techRec(this.ex).bpm}
  render(){const a=this.a,s=this.s,ex=this.ex,opt=(v,t,c)=>`<option value="${v}" ${v===c?'selected':''}>${t}</option>`;
   this.el.innerHTML=`<div class="card tcard">
-   <div class="thead"><div><div class="eyebrow" id="xEye"></div><h2>${a.title}</h2></div><span class="spacer"></span><div class="tempo"><button class="btn small" id="xDn" aria-label="Slower">−</button><div><b id="xBpm"></b><span class="muted small"> bpm · goal ${ex.P.goal}</span></div><button class="btn small" id="xUp" aria-label="Faster">+</button></div></div>
-   <p class="muted" style="margin-top:0">${a.why}</p>
-   <div class="row"><label class="small muted">Area <select id="xArea">${techAreas().map(x=>opt(x.id,x.title,a.id)).join('')}</select></label>
-    <label class="small muted">Pattern <select id="xPat">${a.pats.map(p=>opt(p.id,p.name+(atGoal(a,{...s,pat:p.id})?' ✓':''),s.pat)).join('')}</select></label>
+   <div class="thead"><div><div class="eyebrow" id="xEye"></div><h2>${this.les?`${lessonOf(this.les).title}: ${this.les.name.toLowerCase()}`:a.title}</h2></div><span class="spacer"></span><div class="tempo"${this.tap?' style="display:none"':''}><button class="btn small" id="xDn" aria-label="Slower">−</button><div><b id="xBpm"></b><span class="muted small"> bpm · goal ${ex.P.goal}</span></div><button class="btn small" id="xUp" aria-label="Faster">+</button></div></div>
+   <p class="muted" style="margin-top:0">${this.tap?'Tap the notes on the keys below, one at a time, in any octave.':this.les?this.les.what:a.why}</p>
+   <div class="row">${this.les?'':`<label class="small muted">Area <select id="xArea">${techAreas().map(x=>opt(x.id,x.title,a.id)).join('')}</select></label>
+    <label class="small muted">Pattern <select id="xPat">${a.pats.map(p=>opt(p.id,p.name+(atGoal(a,{...s,pat:p.id})?' ✓':''),s.pat)).join('')}</select></label>`}
     <label class="small muted">Key <select id="xKey">${a.keys.map(k=>opt(k,this.kn(k),s.key)).join('')}</select></label>
     ${a.hands.length>1?`<label class="small muted">Hand <select id="xHand">${a.hands.map(h=>opt(h,HANDN[h],s.hand)).join('')}</select></label>`:''}</div>
    <div id="xStrip"></div><div id="xZoom"></div>
    <div class="status" id="xStatus"></div><div class="feedback" id="xFb"></div>
-   <div class="row controls"><button class="btn primary" id="xGo">▶ Play with the click<kbd style="background:none;border-color:#7a5f2c;color:#1b1408">Space</kbd></button><button class="btn" id="xStep">Step through</button><button class="btn" id="xHear">Hear it<kbd>R</kbd></button>
-    <label class="small muted"><input type="checkbox" id="xAuto" ${S.techAuto?'checked':''}> Repeat by itself</label><span class="spacer"></span>${this.warm?'<button class="btn" id="xNext">Next part →</button>':a.id==='moves'?'<button class="btn" onclick="go(\'moves\')">← Chord moves</button>':''}</div></div>
-   <div class="card"><h3>Good to know</h3><ul class="muted small"><li><b>If anything hurts, tingles or feels tight, stop and rest.</b> Come back slower. Technique work should feel easy in the arm.</li>
+   <div class="row controls">${this.tap?'<button class="btn primary" id="xStep">▶ Tap it through</button><button class="btn" id="xMem">▶ From memory</button>':''}<button class="btn primary" id="xGo"${this.tap?' style="display:none"':''}>▶ Play with the click<kbd style="background:none;border-color:#7a5f2c;color:#1b1408">Space</kbd></button>${this.tap?'':'<button class="btn" id="xStep">Step through</button>'}<button class="btn" id="xHear">Hear it<kbd>R</kbd></button>
+    <label class="small muted"><input type="checkbox" id="xAuto" ${(this.les?S.auto:S.techAuto)?'checked':''}> ${this.les?'Auto next':'Repeat by itself'}</label><span class="spacer"></span>${this.warm?'<button class="btn" id="xNext">Next part →</button>':a.id==='moves'?'<button class="btn" onclick="go(\'moves\')">← Chord moves</button>':''}</div></div>
+   ${this.tap?'<div class="card"><p class="muted small" style="margin:0">With a piano connected to a computer, this step also plays with a click and checks your timing.</p></div>':`<div class="card"><h3>Good to know</h3><ul class="muted small"><li><b>If anything hurts, tingles or feels tight, stop and rest.</b> Come back slower. Technique work should feel easy in the arm.</li>
     <li>The tempo goes up after two clean, even runs in a row, and steps back after three rough ones. You can also set it yourself.</li>
-    <li>Your piano reports keys, not fingers. The numbers show the standard fingering (1 = thumb, 5 = little finger), but the app can't see which finger you used.</li></ul></div>`;
-  this.eyebrow();this.drawTempo();this.strip();this.zoom(ex.chords?0:null);setKey(tk(s.key).pc,this.kn(s.key));this.idleMsg();
+    <li>Your piano reports keys, not fingers. The numbers show the standard fingering (1 = thumb, 5 = little finger), but the app can't see which finger you used.</li></ul></div>`}`;
+  if(this.tap)$('xStrip').before($('xGo').parentNode,$('xStatus'),$('xFb'));this.eyebrow();this.drawTempo();this.strip();this.zoom(ex.chords?0:null);setKey(tk(s.key).pc,this.kn(s.key));this.idleMsg();
   const ch=(id,f)=>{const e=$(id);if(e)e.onchange=()=>{e.blur();f(e.value)}};
   ch('xArea',v=>this.setArea(TAREAS.find(x=>x.id===v)));ch('xPat',v=>{this.s.pat=v;this.load()});ch('xKey',v=>{this.s.key=v;this.load()});ch('xHand',v=>{this.s.hand=v;this.load()});
-  $('xGo').onclick=()=>this.toggle();$('xStep').onclick=()=>this.step();$('xHear').onclick=()=>this.replay();$('xAuto').onchange=e=>{S.techAuto=e.target.checked;save();e.target.blur()};
+  $('xGo').onclick=()=>this.toggle();$('xStep').onclick=()=>this.step();$('xHear').onclick=()=>this.replay();if($('xMem'))$('xMem').onclick=()=>this.step(true);$('xAuto').onchange=e=>{S[this.les?'auto':'techAuto']=e.target.checked;save();e.target.blur();if(!e.target.checked&&this.phase==='wait'){this.halt();this.buttons();this.status(this.fwd?'Go on when you\'re ready.':'')}};
   if($('xNext'))$('xNext').onclick=()=>this.nextPart();
   $('xDn').onclick=()=>this.nudge(-4);$('xUp').onclick=()=>this.nudge(4)}
- idleMsg(){const ex=this.ex;this.status(ex.eyes?'Learn the shapes here first. The keys disappear while you play, so read the chord names and leave your hands alone.':ex.hold?'Press the thumb and <b>keep it down</b> while the other fingers play.':'New to this one? Use <b>Step through</b> first. It waits for you.')}
+ idleMsg(){const ex=this.ex;if(this.tap)return this.status('Tap it through first. Then try it from memory.');this.status(ex.eyes?'Learn the shapes here first. The keys disappear while you play, so read the chord names and leave your hands alone.':ex.hold?'Press the thumb and <b>keep it down</b> while the other fingers play.':'New to this one? Use <b>Step through</b> first. It waits for you.')}
  status(h){if($('xStatus'))$('xStatus').innerHTML=h}
+ next(k,say,f){this.phase='wait';this.buttons();const t=audio.now();for(let i=0;i<k;i++)audio.later(()=>this.status(`${say} in ${k-i}…`),t+i);audio.later(f,t+k)}
+ /* a lesson's playing step is solid: on to the next one */
+ ahead(){const c=mvCur(),f=$('xFb');this.fwd=()=>{this.halt();c?openStep(c.id):go('moves')};const b=document.createElement('button');b.className='btn small primary';b.style.marginTop='8px';b.textContent=c?`Next step: ${c.name} →`:'Back to Chord moves';b.onclick=this.fwd;f.appendChild(b);f.scrollIntoView({block:'nearest'});if(S.auto)this.next(8,'Next step',this.fwd)}
  drawTempo(){if($('xBpm'))$('xBpm').textContent=this.bpm()}
  nudge(d){const t=TS(),r=t.ex[this.ex.id]=techRec(this.ex);r.bpm=Math.max(40,Math.min(200,r.bpm+d));r.streak=0;r.miss=0;save();if(this.phase!=='idle'){this.halt();this.buttons();this.zoomIdle();this.idleMsg()}this.drawTempo()}
  strip(){const ex=this.ex,hs=ex.hand==='B'?['R','L']:[ex.hand];
@@ -1400,7 +1404,7 @@ class TechTrainer{
  zoomIdle(){if($('xZoom')){$('xZoom').style.visibility='';this.zoom(this.ex.chords?0:null);this.light(null)}}
  light(i){this.el.querySelectorAll('.tn').forEach(e=>e.classList.toggle('now',+e.dataset.i===i));if(this.ex.chords&&i!=null)this.zoom(i);
   this.el.querySelectorAll('.zk.now').forEach(e=>e.classList.remove('now'));if(i!=null)this.ex.steps[i].n.forEach(n=>{const e=this.el.querySelector(`[data-z="${n.m}"]`);if(e)e.classList.add('now')})}
- buttons(){const g=$('xGo');if(!g)return;const on=this.phase!=='idle';g.firstChild.textContent=on?'■ Stop':'▶ Play with the click'}
+ buttons(){const g=$('xGo');if(!g)return;const on=this.phase!=='idle';g.firstChild.textContent=on?'■ Stop':'▶ Play with the click';if(this.tap){$('xStep').textContent=on?'■ Stop':'▶ Tap it through';$('xMem').style.display=on?'none':''}}
  clearFb(){const f=$('xFb');if(f){f.className='feedback';f.innerHTML=''}}
  toggle(){if(this.phase!=='idle'){this.halt();this.buttons();this.zoomIdle();this.status('Stopped.');return}this.run()}
  run(){audio.resume();this.halt();this.clearFb();this.zoomIdle();const ex=this.ex,bpm=this.bpm(),beat=60/bpm,bus=audio.bus(),t0=audio.now()+0.35,tr=t0+4*beat,total=ex.len*ex.reps;
@@ -1421,10 +1425,12 @@ class TechTrainer{
   f.innerHTML=`<div class="verdict">${R.clean?'✓ Clean run':R.notesOk?'Right notes, not smooth yet':'Not clean yet'} at ${bpm} bpm</div><p>${techAdvice(ex,R)}</p><div class="seq">${chips.join('')}</div>
    ${R.got>=R.n*0.3?Object.entries(R.hands).map(([h,a])=>this.chart(h,a)).join(''):''}${R.touch==='off'?'<p class="small muted">Every note came in at the same loudness, so touch wasn\'t judged. Turn on touch response on the piano.</p>':''}
    <div class="lvlmsg ${ch>0?'up':'down'}">${goal?`🎯 Goal tempo reached for this one. `:''}${ch>0?`⬆ Tempo up to ${r.bpm} bpm`:ch<0?`Tempo down to ${r.bpm} bpm to make it easy again`:R.clean?'One more clean run raises the tempo':'Tempo stays the same'}</div>
-   ${goal?'<button class="btn small" id="xUpNext" style="margin-top:8px">Go to the next exercise</button>':''}`;
-  if(goal)$('xUpNext').onclick=()=>{this.s=techNextUp(this.a);this.load()};
+   ${goal&&!this.les?'<button class="btn small" id="xUpNext" style="margin-top:8px">Go to the next exercise</button>':''}`;
+  if(goal&&!this.les)$('xUpNext').onclick=()=>{this.s=techNextUp(this.a);this.load()};
   this.drawTempo();this.status('');f.scrollIntoView({block:'nearest'});
   if(this.warm&&Date.now()-this.warm.t0>=this.warm.min*60000){this.status('That\'s your time for today.');$('xNext').textContent='Finish';return}
+  if(this.les){if(goal&&goalKeys(this.les.pat)===1&&!MS().done[this.les.id]){MS().done[this.les.id]=Date.now();save();return this.ahead()}
+   if(S.auto&&R.clean)this.next(6,goal?'Next key':'Next run',()=>{if(goal){const K=this.a.keys.filter(k=>!atGoal(this.a,{...this.s,key:k}));if(K.length){this.s.key=K[0];this.load()}}this.run()});return}
   if(S.techAuto){this.phase='wait';this.buttons();const t=audio.now();for(let k=0;k<6;k++)audio.later(()=>this.status(`Next run in ${6-k}…`),t+k);audio.later(()=>this.again(),t+6)}}
  /* in the warm-up, switch hands every two runs and move on when a part's time is up */
  again(){const w=this.warm;if(w&&this.last){if(Date.now()-w.slot0>=w.slot)return this.nextPart(true);
@@ -1441,18 +1447,24 @@ class TechTrainer{
    if(p.bad)s+=`<text x="${cx}" y="${p.res==null?53:10}" text-anchor="middle" class="rl miss">✗</text>`;
    s+=`<text x="${cx}" y="102" text-anchor="middle" class="rl" style="fill:#ebe8e2">${p.label||this.ex.sp[pc(p.m)]}</text>${p.label?'':`<text x="${cx}" y="117" text-anchor="middle" class="rl" ${p.x?'style="fill:#e0b25c;font-weight:700"':''}>${p.f}</text>`}`});
   return`<p class="small muted" style="margin:12px 0 0">${this.ex.hand==='B'?HANDN[h]+': ':''}early or late, compared with your own average</p>${s}</svg>`}
- step(){if(this.phase==='step'){this.halt();this.buttons();this.zoomIdle();this.idleMsg();return}audio.resume();this.halt();this.clearFb();this.zoomIdle();this.phase='step';this.si=0;this.down=new Set();this.slips=0;this.shift=null;this.buttons();this.showStep()}
- showStep(){const n=this.ex.steps[this.si].n;this.light(this.si);this.status(`No clock. ${this.ex.chords?`Chord <b>${this.ex.steps[this.si].label}</b>: `:'Play '}${n.map(x=>`<b>${x.nm||this.ex.sp[pc(x.m)]}</b> with finger <b>${x.f}</b>${this.ex.hand==='B'?(x.h==='R'?' (right)':' (left)'):''}`).join(', ')}`)}
+ step(mem){if(this.tap&&this.phase!=='idle'||this.phase==='step'){this.halt();this.buttons();this.zoomIdle();this.idleMsg();return}audio.resume();this.halt();this.clearFb();this.zoomIdle();this.phase='step';this.mem=mem===true;$('xZoom').style.visibility=this.mem?'hidden':'';this.si=0;this.down=new Set();this.slips=0;this.shift=null;this.buttons();this.showStep()}
+ showStep(){const n=this.ex.steps[this.si].n;this.light(this.si);if(this.tap){const L=n.filter(x=>x.h==='L').map(x=>x.nm).join(' '),R=n.filter(x=>x.h==='R').map(x=>x.nm).join(' ');return this.status(this.mem?`From memory: <b>${this.ex.steps[this.si].label}</b>`:`<b>${this.ex.steps[this.si].label}</b>: ${L?`<b>${L}</b> in the bass, then `:''}<b>${R}</b>`)}this.status(`No clock. ${this.ex.chords?`Chord <b>${this.ex.steps[this.si].label}</b>: `:'Play '}${n.map(x=>`<b>${x.nm||this.ex.sp[pc(x.m)]}</b> with finger <b>${x.f}</b>${this.ex.hand==='B'?(x.h==='R'?' (right)':' (left)'):''}`).join(', ')}`)}
  replay(){audio.resume();this.halt();this.zoomIdle();const ex=this.ex,beat=60/this.bpm(),bus=audio.bus(),t=audio.now()+0.15;this.phase='demo';this.buttons();this.status('🔊 Listen, and watch the fingers.');
   ex.steps.forEach((s,i)=>{const nx=ex.steps[i+1],d=((nx?nx.u:ex.len)-s.u)*beat;s.n.forEach(n=>audio.piano(n.m,t+s.u*beat,ex.hold&&i===0?ex.len*beat*0.95:Math.min(d,2)*0.98,0.6,bus));audio.later(()=>this.light(i),t+s.u*beat)});
   audio.later(()=>{this.halt();this.buttons();this.zoomIdle();this.idleMsg()},t+ex.len*beat+0.2)}
  onNote(e){
   if(this.phase==='play'){this.hits.push({note:e.note,vel:e.vel,time:e.time-S.calib,src:e.src});return}
-  if(this.phase!=='step')return;const want=this.ex.steps[this.si].n;
+  if(this.phase!=='step')return;const want=this.ex.steps[this.si].n;if(this.tap)return this.tapped(e.note,want);
   if(this.shift==null){const w=want.find(n=>pc(n.m)===pc(e.note));if(w)this.shift=e.note-w.m}
   const w=want.find(n=>n.m+(this.shift||0)===e.note);if(!w){this.slips++;toast('That was '+(this.ex.sp[pc(e.note)]||NAMES[pc(e.note)]));return}
   this.down.add(w.m);if(this.down.size<new Set(want.map(n=>n.m)).size)return;this.down.clear();this.si++;
-  if(this.si>=this.ex.steps.length){const sl=this.slips;this.halt();this.buttons();this.zoomIdle();this.status(sl?`Done, with ${sl} slip${sl>1?'s':''}. Go through it once more, then try it with the click.`:'✓ No slips. Now try it with the click.')}else this.showStep()}
+  if(this.si>=this.ex.steps.length){const sl=this.slips;if(this.les&&!sl&&S.auto){this.halt();this.buttons();this.zoomIdle();$('xFb').className='feedback show good';$('xFb').innerHTML='<div class="verdict">✓ No slips</div>';return this.next(5,'Now with the click,',()=>this.run())}this.halt();this.buttons();this.zoomIdle();this.status(sl?`Done, with ${sl} slip${sl>1?'s':''}. Go through it once more, then try it with the click.`:'✓ No slips. Now try it with the click.')}else this.showStep()}
+ /* on a phone the notes are tapped one at a time, in any octave */
+ tapped(m,want){const P=new Set(want.map(n=>pc(n.m))),x=this.ex.steps[this.si];if(!P.has(pc(m))){this.slips++;toast(`${this.ex.sp[pc(m)]||NAMES[pc(m)]} isn't in ${x.label}`);return}
+  this.down.add(pc(m));if(this.down.size<P.size){if(this.mem)this.status(`From memory: <b>${x.label}</b> · ${this.down.size} of ${P.size} notes`);return}this.down.clear();this.si++;if(this.si<this.ex.steps.length)return this.showStep();
+  const sl=this.slips,mem=this.mem,s=this.les,f=$('xFb');this.mem=false;this.halt();this.buttons();this.zoomIdle();this.status('');f.className='feedback show '+(sl?'bad':'good');f.innerHTML=`<div class="verdict">${sl?`Done, with ${sl} slip${sl>1?'s':''}`:mem?'✓ From memory':'✓ No slips'}</div><p>${sl?'Tap it through once more with the notes showing.':mem?`You know these shapes in ${this.kn(this.s.key)}.`:'Now try it from memory.'}</p>`;f.scrollIntoView({block:'nearest'});if(sl)return;
+  if(!mem){if(S.auto)this.next(5,'From memory',()=>{this.phase='idle';this.step(true)});return}
+  const was=stepDone(s);MS().done[s.id]=MS().done[s.id]||Date.now();save();if(!was)return this.ahead();if(S.auto)this.next(5,'Next key',()=>{const K=this.a.keys;this.s.key=K[(K.indexOf(this.s.key)+1)%K.length];this.load();this.step()})}
  onSung(){}
  spaceKey(){if(this.phase==='idle'&&this.last&&this.warm){if($('xNext').textContent==='Finish')this.summary();else this.again()}else this.toggle()}
  destroy(){clearInterval(this.timer);this.off&&this.off();this.halt()}
@@ -1803,7 +1815,8 @@ TAREAS.push(MOVEAREA);
 const playStep=pat=>LESSONS.flatMap(l=>l.steps).find(s=>s.pat===pat);
 const goalKeys=pat=>MOVEAREA.keys.filter(k=>atGoal(MOVEAREA,{pat,key:k,hand:'B'})).length;
 const mvStarted=s=>s.kind==='mod'?Stats.mod(s.id).hist.length>0:s.kind==='play'?Object.keys(TS().ex).some(k=>k.startsWith('moves|'+s.pat+'|')&&TS().ex[k].hist.length):!!MS().done[s.id];
-const stepDone=s=>s.kind==='play'?goalKeys(s.pat)>0:!!MS().done[s.id];
+/* a phone can't take a two-handed run, so there a playing step is done once the shapes come from memory */
+const stepDone=s=>s.kind==='play'&&goalKeys(s.pat)>0||!!MS().done[s.id];
 const lessonDone=l=>l.steps.every(stepDone);
 /* where you are: the lesson you opened last if it isn't finished, otherwise the first unfinished one */
 function mvCur(){const o=LESSONS.find(l=>l.id===MS().lesson),l=o&&!lessonDone(o)?o:LESSONS.find(l=>!lessonDone(l));return l?l.steps.find(s=>!stepDone(s)):null}
@@ -1813,12 +1826,13 @@ function mvSess(){const c=mvCur();if(c&&c.kind==='mod'){const l=LESSONS.find(l=>
 const sessMods=()=>{const m=mvSess();return m?trainList().concat(m):trainList()};
 const allMods=()=>trainList().concat(MVMODS);
 /* after each answer: is the last level solid now? */
-MVMODS.forEach(m=>m.after=function(inSession){const r=Stats.mod(m.id);if(MS().done[m.id]||r.level<m.levels.length)return'';const l=r.hist.slice(r.since).filter(h=>h.l===r.level).slice(-10);if(l.length<10||l.reduce((a,h)=>a+h.c,0)<9)return'';
- MS().done[m.id]=Date.now();save();const c=mvCur();return`<div class="lvlmsg up">✓ This step is solid.${c?` Next in Chord moves: ${c.name}.`:' That was the last step.'}</div>${inSession?'':`<button class="btn small" style="margin-top:8px" onclick="${c?`openStep('${c.id}')`:"go('moves')"}">${c?'Go to the next step':'Back to Chord moves'}</button>`}`});
+MVMODS.forEach(m=>m.after=function(inSession){m.nx=null;const r=Stats.mod(m.id);if(MS().done[m.id]||r.level<m.levels.length)return'';const l=r.hist.slice(r.since).filter(h=>h.l===r.level).slice(-10);if(l.length<10||l.reduce((a,h)=>a+h.c,0)<9)return'';
+ MS().done[m.id]=Date.now();save();const c=mvCur();if(!inSession)m.nx=c?c.id:'moves';return`<div class="lvlmsg up">✓ This step is solid.${c?` Next in Chord moves: ${c.name}.`:' That was the last step.'}</div>${inSession?'':`<button class="btn small" style="margin-top:8px" onclick="App.trainer.mod.nx=null;App.trainer.newItem()">Keep practicing this one</button>`}`});
+const stepOf=id=>LESSONS.flatMap(l=>l.steps).find(s=>s.id===id),lessonOf=s=>LESSONS.find(l=>l.steps.includes(s)),lessonEye=s=>`Chord moves · Lesson ${LESSONS.indexOf(lessonOf(s))+1}`;
 function openStep(id){const l=LESSONS.find(l=>l.steps.some(s=>s.id===id)),s=l.steps.find(s=>s.id===id);MS().lesson=l.id;save();
  if(s.kind==='mod')go(s.id);else if(s.kind==='hear')go('moves',s.id);
- else if(s.kind==='comp'){const f=FL();f.mode='comp';f.loop=s.loop;f.band='steady';f.feel='pop';f.rhy=null;save();go('flow')}
- else{const t=TS(),cur=t.sel.moves;t.area='moves';if(!cur||cur.pat!==s.pat)t.sel.moves={pat:s.pat,key:MOVEAREA.keys.find(k=>!atGoal(MOVEAREA,{pat:s.pat,key:k,hand:'B'}))||'0',hand:'B'};save();go('tech')}}
+ else if(s.kind==='comp'){const f=FL();f.mode='comp';f.loop=s.loop;f.band='steady';f.feel='pop';f.rhy=null;f.nk='flow';save();App.mvn=s;go('flow')}
+ else{const t=TS(),cur=t.sel.moves;if(!cur||cur.pat!==s.pat)t.sel.moves={pat:s.pat,key:MOVEAREA.keys.find(k=>!atGoal(MOVEAREA,{pat:s.pat,key:k,hand:'B'}))||'0',hand:'B'};save();go('moves',s.id)}}
 function buildMove(ex,pat,key){const seq=placeMove(MOVEAREA.pats.find(p=>p.id===pat).mv,key);ex.sp={};
  ex.steps=seq.map((x,i)=>{x.ns.forEach(n=>ex.sp[pc(n.m)]=n.nm);return{u:i*2,label:x.name,n:x.ns.map(n=>({m:n.m,f:n.f,h:n.h,nm:n.nm}))}});ex.chords=true;ex.len=8;ex.gap=2;return ex}
 
@@ -1828,14 +1842,14 @@ class MovesPage{
  destroy(){audio.stopAll()} onNote(){} onSung(){}
  replay(){const b=this.hearId&&$('mPlay0');if(b)b.click()} spaceKey(){this.replay()}
  render(){const cur=mvCur();setKey(null);
-  this.el.innerHTML=`<div class="card"><h2>Chord moves</h2><p class="muted" style="margin-bottom:0">Short chord moves you'll meet in real songs. For each one you hear it, learn to spot it, then get it into your hands. Listening and finding steps are solid when 9 of your last 10 are right at the last level. Playing steps are solid when you reach the goal tempo in one key, and band steps when the new chord comes through in Comp.</p></div>`
+  this.el.innerHTML=`<div class="card"><h2>Chord moves</h2><p class="muted" style="margin-bottom:0">Short chord moves you'll meet in real songs. For each one you hear it, learn to spot it, then get it into your hands. Listening and finding steps are solid when 9 of your last 10 are right at the last level. ${noMidiPhone()?'Playing steps are solid when you tap the chords from memory.':'Playing steps are solid when you reach the goal tempo in one key.'} Band steps are solid when the new chord comes through in Comp.</p></div>`
   +LESSONS.map((l,i)=>`<div class="card"><div class="thead"><div><div class="eyebrow">Lesson ${i+1}</div><h3 style="font-size:19px;margin:0">${l.title}</h3><p class="muted" style="margin:2px 0 0">${l.sub}</p></div><span class="spacer"></span>${lessonDone(l)?'<span class="pill ok">✓ Solid</span>':''}</div>
    ${i&&!l.free&&!lessonDone(LESSONS[i-1])?`<p class="small muted" style="margin-bottom:0">Easiest once Lesson ${i} is solid, but you can start whenever you like.</p>`:''}
    <div class="mvsteps">${l.steps.map((s,j)=>{const d=stepDone(s),st=mvStarted(s);let info='';
     if(s.kind==='mod'){const lv=Stats.level(s.id),p=Stats.progress(s.id);info=st?`Level ${lv} of ${s.mod.levels.length} · ${p.c}/${p.n} of last 10`:`${s.mod.levels.length} levels`}
-    else if(s.kind==='play'){const n=goalKeys(s.pat);const b=Math.max(0,...MOVEAREA.keys.map(k=>(TS().ex[`moves|${s.pat}|${k}|B`]||{best:0}).best));info=n?`Goal tempo in ${n} of 12 keys`:b?`Best ${b} bpm · goal 80`:'Goal 80 bpm'}
+    else if(s.kind==='play'){const n=goalKeys(s.pat);const b=Math.max(0,...MOVEAREA.keys.map(k=>(TS().ex[`moves|${s.pat}|${k}|B`]||{best:0}).best));info=n?`Goal tempo in ${n} of 12 keys`:noMidiPhone()?(MS().done[s.id]?'From memory':'Tap the notes'):b?`Best ${b} bpm · goal 80`:'Goal 80 bpm'}
     return`<div class="mvstep ${s===cur?'cur':''}"><span class="num ${d?'ok':''}">${d?'✓':j+1}</span><div><b>${s.name}</b><div class="small muted">${s.what}</div></div><span class="small muted info">${info}</span><button class="btn small ${s===cur?'primary':''}" data-s="${s.id}">${d?s.kind==='comp'?'Again':'Review':st?'Continue':'Start'}</button></div>`}).join('')}</div></div>`).join('')
-  +`<div class="card"><p class="small muted" style="margin:0">After "Hear it", your current step also comes up by itself: listening and finding steps in the daily session, playing steps in the technique warm-up.</p></div>`;
+  +`<div class="card"><p class="small muted" style="margin:0">After "Hear it", your current step also comes up by itself: listening and finding steps in the daily session${noMidiPhone()?'':', playing steps in the technique warm-up'}.</p></div>`;
   this.el.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>openStep(b.dataset.s))}
  renderHear(){const L=LESSONS.find(l=>l.steps[0].id===this.hearId),two=L.id!=='l1',t=this.t,A=placeMove(L.A||M251,t),B=placeMove(L.B||MSWAP,t),k=KEYN[t];setKey(t);
   const V=two?(L.lab||['Normal','With the swap']).map((n,i)=>[n,[A,B,L.C&&placeMove(L.C,t)][i]]):[['The 2-5-1',A]],v=A[1],s=B[1];
@@ -3716,7 +3730,7 @@ class FlowPage{
   if($('flAct'))$('flAct').onclick=()=>{const a=r.act;if(a.go)return go(a.go);if(a.f.band)f.band=a.f.band;if(a.f.key!=null)f.keys[this.l.id]=a.f.key;this.halt();this.rep=this.take=this.pick=null;save();this.render();this.start()};
   $('flBack').style.display=this.take&&!this.on?'':'none';if($('idHear'))$('idHear').disabled=this.on||this.back;$('flBack').textContent=this.back?'■ Stop':'↻ Hear it back'}
  render(){FlowNav.seen();KM=!!this.l.min;const f=FL(),l=this.l,M=myLoops(),TL=trLoops(),op=z=>`<option value="${z.id}" ${z.id===l.id?'selected':''}>${esc(z.name)}</option>`;if(!this.sit){f.loop=l.id;setKey(this.key,keyN(this.key,l.min)+(l.min?' minor':''))}
-  this.el.innerHTML=`<div class="card flow"><div class="row ctabs"><button class="btn small" data-go="harm">Harmonize</button><button class="btn small" data-go="reharm">Reharmonize</button><button class="btn small csel">Flow</button><button class="btn small" data-go="trans">Transcribe</button></div>
+  this.el.innerHTML=`<div class="card flow">${App.mvs&&this.mode==='comp'&&l.id===App.mvs.loop?`<div class="row" style="margin-bottom:8px"><div><div class="eyebrow">${lessonEye(App.mvs)}</div><b>${lessonOf(App.mvs).title}: ${App.mvs.name[0].toLowerCase()+App.mvs.name.slice(1)}</b></div><span class="spacer"></span><button class="btn small" onclick="go('moves')">← Chord moves</button></div>`:`<div class="row ctabs"><button class="btn small" data-go="harm">Harmonize</button><button class="btn small" data-go="reharm">Reharmonize</button><button class="btn small csel">Flow</button><button class="btn small" data-go="trans">Transcribe</button></div>`}
    <div class="row flsel">${this.sit?`<label class="small muted"><span>Level </span><select id="siL" aria-label="Level">${['Easy: common chords','Medium: 7ths and minor','Hard: borrowed chords'].map((n,i)=>`<option value="${i}" ${i===f.lv?'selected':''}>${n}</option>`).join('')}</select></label>`:`<label class="small muted"><span>Chords </span><select id="flLoop" aria-label="Chords">${M.length?`<optgroup label="My versions">${M.map(op).join('')}</optgroup>`:''}<optgroup label="Four bars, over and over">${LOOPS.map(op).join('')}</optgroup><optgroup label="Whole songs">${FSONGS.map(z=>op({...z,name:((f.sung||{})[z.id]?'✓ ':'')+z.name})).join('')}</optgroup>${TL.length?`<optgroup label="From Transcribe">${TL.map(op).join('')}</optgroup>`:''}</select></label>
    <label class="small muted"><span>Key </span><select id="flKey" aria-label="Key">${KEYN.map((n,i)=>`<option value="${i}" ${i===this.key?'selected':''}>${keyN(i,l.min)}${l.min?' minor':''}</option>`).join('')}</select></label>`}
    <label class="small muted"><span>Feel </span><select id="flFe" aria-label="Feel">${Object.entries(FEELS).map(([k,z])=>`<option value="${k}" ${k===feelId()?'selected':''}>${z.n}</option>`).join('')}</select></label>
@@ -3746,14 +3760,14 @@ Object.defineProperties(FlowPage.prototype,Object.getOwnPropertyDescriptors(SitI
 /* ================= VIEWS ================= */
 const App={view:null,trainer:null,unsubs:[]};
 function go(view,arg){
- menu(false);KM=false;if(hidden(view))view='today';/* My chords lives in Chord Quality now */const nomine=view==='myc'&&!learning().length;if(view==='myc'){if(nomine)view='chords';else{Stats.mod('chq').mode='mine';save();view='chq'}}Awake.set(!['today','progress','setup'].includes(view));
+ menu(false);KM=false;App.mvs=App.mvn;App.mvn=null;if(hidden(view))view='today';/* My chords lives in Chord Quality now */const nomine=view==='myc'&&!learning().length;if(view==='myc'){if(nomine)view='chords';else{Stats.mod('chq').mode='mine';save();view='chq'}}Awake.set(!['today','progress','setup'].includes(view));
  if(App.trainer){App.trainer.destroy();App.trainer=null}App.unsubs.forEach(f=>f());App.unsubs=[];App.view=view;setKey(null);Mix.at({flow:'Backing track',tech:'Click',warmup:'Click'}[view]||'');
  Tabs.mark(view==='flow'?FlowNav.key():view==='melody'?'harm':MVMODS.some(m=>m.id===view)?'moves':view);
  const main=$('main');main.scrollTop=0;
  if(view==='today')renderToday(main);else if(view==='setup')(G()?renderGuitarSetup:renderSetup)(main);else if(view==='progress')renderProgress(main);
  else if(view==='session'){const s=new Session(S.sessionMin);App.trainer=new Trainer(main,HOME,s);s.next()}
  else if(view==='chords'){App.trainer=new ChordsPage(main);if(nomine)toast('Mark a chord as learning here first. Then My chords in Chord Quality can quiz you on it')}
- else if(view==='moves')App.trainer=new MovesPage(main,arg);
+ else if(view==='moves'){const st=arg&&stepOf(arg);if(st&&st.kind==='play'){Mix.at('Click');App.trainer=new TechTrainer(main,'moves',null,st)}else App.trainer=new MovesPage(main,arg)}
  else if(view==='harm'||view==='reharm')App.trainer=new CreatePage(main,view);
  else if(view==='melody')App.trainer=new MelodyPage(main,arg);
  else if(view==='flow')App.trainer=new FlowPage(main,arg);
