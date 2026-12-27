@@ -79,8 +79,8 @@ ol li,ul li{margin:4px 0}
 #kbd{position:relative;height:104px;user-select:none;touch-action:none}
 .wk{position:absolute;top:0;height:100%;background:linear-gradient(#f4f1ea,#d9d4c8);border:1px solid #777;border-radius:0 0 4px 4px;cursor:pointer}
 .bk{position:absolute;top:0;height:62%;background:linear-gradient(#333,#0c0c0c);border-radius:0 0 3px 3px;z-index:2;cursor:pointer}
-.wk.lit,.zw.lit{background:linear-gradient(#cfe3ff,#6ea6ee)!important}.bk.lit,.zb.lit{background:linear-gradient(#6ea6ee,#2b5a9c)!important}.wk.on.lit{background:linear-gradient(#ffdc93,#e0b25c)!important}.bk.on.lit{background:linear-gradient(#e8bd66,#8a6422)!important}
-.wk.on{background:linear-gradient(#ffdc93,#e0b25c)}.bk.on{background:linear-gradient(#e8bd66,#8a6422)}
+.wk.lit,.zw.lit{background:linear-gradient(#cfe3ff,#6ea6ee)!important}.bk.lit,.zb.lit{background:linear-gradient(#6ea6ee,#2b5a9c)!important}.wk.on.lit,.wk.lit.me{background:linear-gradient(#ffdc93,#e0b25c)!important}.bk.on.lit,.bk.lit.me{background:linear-gradient(#e8bd66,#8a6422)!important}
+.wk.lit.low,.zw.lit.low{background:linear-gradient(#e6d6ff,#a77fe8)!important}.bk.lit.low,.zb.lit.low{background:linear-gradient(#b593f0,#5f3fa0)!important}.fc.lit.low b{background:#a77fe8}.wk.on{background:linear-gradient(#ffdc93,#e0b25c)}.bk.on{background:linear-gradient(#e8bd66,#8a6422)}
 .wk.target::after,.bk.target::after{content:'';position:absolute;bottom:16px;left:50%;width:9px;height:9px;margin-left:-4.5px;border-radius:50%;background:var(--good);box-shadow:0 0 6px var(--good)}
 .bk.target::after{bottom:8px}
 .klabel{position:absolute;bottom:2px;width:100%;text-align:center;font-size:9px;color:#777;pointer-events:none}
@@ -115,7 +115,7 @@ em.R{background:#8a5a00;color:#fff}em.L{background:#2f62a8;color:#fff}
 .fc{position:relative;border-right:2px solid #6d675c;cursor:pointer}.fc::before{content:'';position:absolute;left:0;right:0;top:50%;height:var(--sw);background:#b9b2a3;transform:translateY(-50%)}
 .fc.open{border-right:5px solid #d9d4c8;background:#15110d}.fc.open span{position:absolute;left:5px;top:50%;transform:translateY(-50%);font-size:11px;color:var(--muted);background:#15110d;padding:0 2px;z-index:1}
 .fc b{position:absolute;left:50%;top:50%;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;z-index:2;font-size:11px;line-height:20px;text-align:center;font-weight:700}
-.fc.target b{background:var(--good);color:#08170f}.fc.lit b{background:#6ea6ee;color:#0b1626}.fc.on b{background:var(--acc);color:#1b1408}.fnum{font-size:10px;color:#8d8778;text-align:center;background:#0a0b0e;line-height:15px}
+.fc.target b{background:var(--good);color:#08170f}.fc.lit b{background:#6ea6ee;color:#0b1626}.fc.lit.me b,.fc.on b{background:var(--acc);color:#1b1408}.fnum{font-size:10px;color:#8d8778;text-align:center;background:#0a0b0e;line-height:15px}
 .tuner{text-align:center;margin:18px auto 0;max-width:420px}.tbar{position:relative;height:10px;border-radius:9px;background:#262b35;margin:8px 0}.tbar::before{content:'';position:absolute;left:50%;top:-5px;bottom:-5px;width:2px;margin-left:-1px;background:var(--muted)}.tbar i{position:absolute;left:50%;top:-3px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:var(--acc);transition:left .08s}
 button,select,label{touch-action:manipulation}html{-webkit-text-size-adjust:100%}
 .phone{height:100dvh;overscroll-behavior:none}html:has(.phone){overflow:hidden;overscroll-behavior:none}
@@ -300,7 +300,7 @@ function detectChord(notes){
 const LS='earlab.v1';
 const store=(()=>{try{return JSON.parse(localStorage.getItem(LS))||{}}catch(e){return{}}})();
 store.settings=store.settings||{};store.m=store.m||{};store.sessions=store.sessions||[];
-const S=Object.assign({keyMode:'random',echo:false,calib:0,sessionMin:15,vol:0.8,techMin:8,techAuto:false,inst:'piano',micHold:false},store.settings);store.settings=S;
+const S=Object.assign({keyMode:'random',echo:false,calib:0,sessionMin:15,vol:0.8,techMin:8,techAuto:false,inst:'piano',micHold:false,lights:true,litBass:true},store.settings);store.settings=S;
 function save(){try{localStorage.setItem(LS,JSON.stringify(store))}catch(e){}}
 function pickKey(){return S.keyMode==='random'?randInt(0,11):+S.keyMode}
 
@@ -362,12 +362,13 @@ const audio={
   if(ts&&ts.performanceTime>0)return ts.performanceTime+(t-ts.contextTime)*1000;
   return performance.now()+(t-ctx.currentTime)*1000+((ctx.outputLatency||ctx.baseLatency||0)*1000)},
  /* show a note on the on-screen keys while it sounds. Checked when it plays, so an unanswered question stays dark. */
- show(m,t,dur){const lag=this.ctx.outputLatency||0;this.later(()=>{const T=App.trainer;if(T&&T.dark&&T.dark())return;Kbd.lit(m,true);this.later(()=>Kbd.lit(m,false),this.ctx.currentTime+Math.max(0.08,Math.min(dur,3)))},t+lag)},
+ /* kind: bass, tune or keys. mine: the player's own notes, played back, in gold. tag: the bar a band is playing. */
+ show(m,t,dur,kind='keys',mine){const lag=this.ctx.outputLatency||0,tag=this.tag;this.later(()=>{const T=App.trainer;if(!S.lights||kind==='bass'&&!S.litBass||!mine&&T&&T.dark&&T.dark(kind,tag))return;const c=mine?'me':kind==='bass'?'low':'';Kbd.lit(m,true,c);this.later(()=>Kbd.lit(m,false,c),this.ctx.currentTime+Math.max(0.08,Math.min(dur,3)))},t+lag)},
  /* A long take is hundreds of notes. Making them all at once keeps the computer so busy that the sound crackles, so each is made about a second before it is due. */
  soon(t,fn){if(t<=this.ctx.currentTime+1.6)return fn();this.later(fn,t-1.2)},
  piano(m,t,dur,vel,bus,vis){
   this.mark(t+dur,bus);
-  if(bus!==this.sfx)this.show(m,t,vis||dur*0.96);
+  if(bus!==this.sfx)this.show(m,t,vis||dur*0.96,'keys',!!(bus&&bus.mine));
   return this.soon(t,()=>this.string(m,t,dur,vel,bus));
  },
  string(m,t,dur,vel,bus){
@@ -387,7 +388,7 @@ const audio={
  chord(ns,t,dur,vel,bus){ns.forEach((m,i)=>this.piano(m,t+i*0.008,dur,vel*(0.9+Math.random()*0.15),bus))},
  bass(m,t,dur,bus,vel=0.8){
   this.mark(t+dur,bus);
-  this.show(m,t,dur*0.96);this.soon(t,()=>this.low(m,t,dur,bus,vel));
+  this.show(m,t,dur*0.96,'bass');this.soon(t,()=>this.low(m,t,dur,bus,vel));
  },
  low(m,t,dur,bus,vel){
   const ctx=this.ctx,f=mtof(m);const o=ctx.createOscillator();o.type='triangle';o.frequency.value=f;
@@ -644,7 +645,7 @@ const Awake={l:null,want:false,async on(){if(!this.want||this.l||!navigator.wake
 /* ================= KEYBOARD OR FRETBOARD DISPLAY ================= */
 const isB=m=>[1,3,6,8,10].includes(pc(m));
 const STR=[64,59,55,50,45,40],FRETS=12;
-const Kbd={els:{},mini:{},held:{},targets:new Set(),lo:53,litN:{},
+const Kbd={els:{},mini:{},held:{},targets:new Set(),lo:53,litN:{},meN:{},lowN:{},
  build(){const el=$('kbd'),mn=$('mini');el.innerHTML='';mn.innerHTML='';this.els={};this.mini={};this.pick={};
   el.className=G()?'fret':isPhone()?'keys2':'';mn.style.display=!G()&&isPhone()?'':'none';
   if(G())this.frets(el);
@@ -669,16 +670,16 @@ const Kbd={els:{},mini:{},held:{},targets:new Set(),lo:53,litN:{},
  each(m,fn){(G()?this.at(m):this.els[m]||[]).forEach(fn);(this.mini[m]||[]).forEach(fn)},
  set(m,on,vel){if(on)this.held[m]=1;else delete this.held[m];this.each(m,d=>{d.classList.toggle('on',on);d.style.filter=on?`brightness(${0.75+(vel||90)/127*0.45})`:''})},
  /* counted, because two overlapping sounds can share a key */
- lit(m,on){const n=this.litN[m]=Math.max(0,(this.litN[m]||0)+(on?1:-1));const f=d=>d.classList.toggle('lit',n>0);this.each(m,f);document.querySelectorAll(`[data-z="${m}"]`).forEach(f)},
- dark(){this.litN={};document.querySelectorAll('.lit').forEach(d=>d.classList.remove('lit'))},
+ lit(m,on,c){const N=c?this[c+'N']:this.litN;N[m]=Math.max(0,(N[m]||0)+(on?1:-1));const a=this.litN[m]>0,b=this.meN[m]>0,l=this.lowN[m]>0,f=d=>{d.classList.toggle('lit',a||b||l);d.classList.toggle('me',b);d.classList.toggle('low',l&&!a&&!b)};this.each(m,f);document.querySelectorAll(`[data-z="${m}"]`).forEach(f)},
+ dark(){this.litN={};this.meN={};this.lowN={};document.querySelectorAll('.lit').forEach(d=>d.classList.remove('lit','me','low'))},
  mark(ms){ms.forEach(m=>this.targets.add(m));const all=[...this.targets];
   if(!G()&&isPhone()&&all.some(m=>m<this.lo||m>this.hi)){const same=all.every(m=>pc(m)===pc(all[0]));if(!same){this.view(Math.min(...all));return}}
   this.paint()},
  view(m){m=Math.max(21,Math.min(84,m));while(pc(m)!==0&&pc(m)!==5)m--;this.lo=Math.max(24,m);this.build()},
- paint(){const t=[...this.targets];if(!t.length&&!Object.keys(this.litN).some(m=>this.litN[m]))return;const T=App.trainer&&App.trainer.item,ton=T&&T.tonic;
+ paint(){const t=[...this.targets];if(!t.length&&![this.litN,this.meN,this.lowN].some(N=>Object.keys(N).some(m=>N[m])))return;const T=App.trainer&&App.trainer.item,ton=T&&T.tonic;
   if(G()&&t.length){const oct=t.every(m=>pc(m)===pc(t[0]))&&t.length>2;this.place(oct?[]:t);t.forEach(m=>(oct?this.els[m]||[]:this.at(m)).forEach(d=>{d.classList.add('target');d.querySelector('b').textContent=ton==null?'':DEG[rel(m,ton)]}))}
   else t.forEach(m=>this.each(m,d=>d.classList.add('target')));
-  Object.keys(this.litN).forEach(m=>{if(this.litN[m])this.each(m,d=>d.classList.add('lit'))})},
+  Object.keys({...this.litN,...this.meN,...this.lowN}).forEach(m=>{const a=this.litN[m],b=this.meN[m],l=this.lowN[m];if(a||b||l)this.each(m,d=>{d.classList.add('lit');if(b)d.classList.add('me');else if(!a)d.classList.add('low')})})},
  clear(){this.targets.clear();this.pick={};document.querySelectorAll('#kbdWrap .target').forEach(d=>{d.classList.remove('target');const b=d.querySelector('b');if(b)b.textContent=''})},
  touch(){const el=$('kbd'),P=new Map();
   el.addEventListener('pointerdown',e=>{const k=e.target.closest('[data-m]');if(!k)return;const m=+k.dataset.m;audio.resume();if(Mic.stream&&(G()||Mic.ear==='hum')){Mic.deaf=performance.now()+1300}P.set(e.pointerId,m);if(G())this.pick[m]=k;Input.noteOn(m,90,e.timeStamp||performance.now(),'mouse')});
@@ -733,7 +734,7 @@ const HOME={id:'home',title:'Find Home',
 /* ================= MODULE: FOLLOW ONE =================
    A whole band plays. The player keeps one ear on one instrument and taps when that one changes. Others change too.
    Nothing is played alone until the round has been answered. */
-const FTONE=(m,t,d,g,p,at,fall,bus)=>{audio.mark(t+d,bus);audio.show(m,t,d*0.95);audio.soon(t,()=>FVOICE(m,t,d,g,p,at,fall,bus))},FVOICE=(m,t,d,g,p,at,fall,bus)=>{const c=audio.ctx,a=c.createGain();a.gain.setValueAtTime(0,t);a.gain.linearRampToValueAtTime(g,t+at);if(fall)a.gain.setTargetAtTime(g*0.12,t+at,fall);a.gain.setTargetAtTime(0,t+Math.max(d,at+0.01),0.05);a.connect(bus);p.forEach((v,i)=>{if(!v)return;const o=c.createOscillator(),k=c.createGain();o.frequency.value=mtof(m)*(i+1);o.detune.value=(Math.random()-0.5)*5;k.gain.value=v;o.connect(k);k.connect(a);o.start(t);o.stop(t+d+0.4)})};
+const FTONE=(m,t,d,g,p,at,fall,bus)=>{audio.mark(t+d,bus);audio.show(m,t,d*0.95,'tune');audio.soon(t,()=>FVOICE(m,t,d,g,p,at,fall,bus))},FVOICE=(m,t,d,g,p,at,fall,bus)=>{const c=audio.ctx,a=c.createGain();a.gain.setValueAtTime(0,t);a.gain.linearRampToValueAtTime(g,t+at);if(fall)a.gain.setTargetAtTime(g*0.12,t+at,fall);a.gain.setTargetAtTime(0,t+Math.max(d,at+0.01),0.05);a.connect(bus);p.forEach((v,i)=>{if(!v)return;const o=c.createOscillator(),k=c.createGain();o.frequency.value=mtof(m)*(i+1);o.detune.value=(Math.random()-0.5)*5;k.gain.value=v;o.connect(k);k.connect(a);o.start(t);o.stop(t+d+0.4)})};
 const FSND={lead:(m,t,d,b,g=1)=>FTONE(m,t,d,0.06*g,[1,0,0.28,0,0.12],0.04,0,b),gtr:(m,t,d,b,g=1)=>FTONE(m,t,d,0.1*g,[1,0.6,0.42,0.3,0.2,0.12,0.08],0.004,0.28,b),str:(m,t,d,b,g=1)=>FTONE(m,t,d,0.022*g,[1,0.6,0.4,0.3,0.2,0.14],0.22,0,b),ep:(m,t,d,b,g=1)=>FTONE(m,t,d,0.085*g,[1,0.12,0.05,0.22],0.006,0.7,b),org:(m,t,d,b,g=1)=>FTONE(m,t,d,0.03*g,[1,0.8,0.5,0.35,0,0.2],0.02,0,b)};
 /* each part: a plain way of playing, clear changes (big) and small ones. x: {b: beat length, r: bass root, v: chord notes around middle C, l: melody notes, i: bar} */
 const FDR=(o={})=>(x,t,b)=>{const B=x.b;(o.k||[0,2]).forEach(k=>audio.kick(t+k*B,b,0.8));(o.s||[1,3]).forEach(k=>o.rim?audio.block(t+k*B,b):audio.snare(t+k*B,b));const n=o.h==null?8:o.h;for(let k=0;k<n;k++)audio.hat(t+k*4*B/n,b,n===16?k%4===0:k%2===0);(o.open||[]).forEach(k=>audio.noiseHit(t+k*B,b,{freq:6500,dur:0.32,gain:0.13}));(o.gh||[]).forEach(k=>audio.noiseHit(t+k*B,b,{type:'bandpass',freq:1900,q:0.7,dur:0.08,gain:0.15}))};
@@ -3604,14 +3605,16 @@ class FlowPage{
  get split(){return S.split||60}
  get l(){return flowLoop()} get key(){const k=FL().keys[this.l.id];return k>=0&&k<=11?k:this.l.key} get bpm(){return Math.round(this.l.bpm*FEELS[feelId()].f*[0.8,1,1.2][FL().sp+1])}
  get rhy(){return this.mode==='comp'||this.mode==='jam'?rhyOf(feelId(),this.l.b):null}
- dark(){return true} onSung(){}
+ /* which of the band's notes show on the keys: chords, melody and bass. What the player is still working out by ear stays dark. */
+ dark(kind,n){const l=this.l,x=this.w&&(this.on||this.back)?this.w.idea:this.idea;if(kind==='tune'&&x&&x.k==='lick'&&!FL().lks)return true;if(this.back||!this.on)return false;
+  if(this.sit){const i=n%l.R.length;return n==null||!(l.step>2||(kind==='bass'?l.step>1||l.bass[i]:l.ch[i]))}return!!l.form&&FL().map===false&&!(n<=(this.peek||-1))} onSung(){}
  destroy(){this.un();this.halt();this.guides(true)}
  pause(){if(this.on){this.stop(true)}else this.halt()}
  replay(){} spaceKey(){this.on?this.stop():this.start()}
  halt(){this.on=false;this.back=false;audio.stopAll();clearTimeout(this.tm);this.now=-1}
  /* schedule bar by bar, a little ahead, so the loop can run for as long as it's played over */
  run(from,count,t,o){const bt=60/this.bpm,bd=this.band;let n=from;const step=()=>{if(o.bus.dead)return;if(count!=null&&n>=from+count){audio.later(()=>this.finishBack(),t);return}
-   bd.bar(o,n,t,bt);const k=n,tt=t;if(this.on)this.barsAt[k]=audio.ctxToPerf(tt);audio.later(()=>this.at(k),tt);n++;t+=this.l.b*bt;audio.later(step,t-0.7)};step()}
+   audio.tag=n;bd.bar(o,n,t,bt);audio.tag=null;const k=n,tt=t;if(this.on)this.barsAt[k]=audio.ctxToPerf(tt);audio.later(()=>this.at(k),tt);n++;t+=this.l.b*bt;audio.later(step,t-0.7)};step()}
  start(){if(this.on)return;audio.resume();audio.stopAll();Mic.rest();const l=this.l,bt=60/this.bpm;this.w={mode:this.mode,bass:this.bassOn,keys:!this.sit||l.step<3,feel:feelId(),rhy:this.rhy,dyn:l.form?songDyn(l):null};const bk=bandId();if(bk!=='steady'){this.w.plan=bandPlan(l,bk);this.w.dyn=planDyn(l,this.w);if(bk==='trade')this.w.line=soloLine(l,this.key,this.w.plan.seed)}this.w.idea=this.idea;if(this.w.idea&&this.w.idea.k==='lick')this.w.line=lickLine(this.w.idea,l,this.key);this.row=this.bw=null;this.band=flowBand(l,this.key,this.w);this.on=true;this.back=false;this.pick=null;this.peek=-1;this.log=[];this.ped=[{t:-1e9,d:Input.pedal}];this.barsAt=[];this.rep=null;this.show();
   const o=this.band.mk(),t0=audio.now()+0.2;this.cnt=l.b===2?4:l.b;for(let k=0;k<this.cnt;k++){audio.click(t0+k*bt,o.bus,k===0);audio.later(()=>this.say(`<b>${k+1}</b>`),t0+k*bt)}
   this.at(-1);const f=this.tips.find(t=>t.id===this.mem.focus);audio.later(()=>this.say(this.sit?this.sitAsk():this.w.idea?this.ideaSay():this.rhy?'The piano plays the rhythm for two bars. Then it\'s yours.':f?`This time: ${f.tip.charAt(0).toLowerCase()+f.tip.slice(1)}`:this.mode==='comp'?'Put the chords under the melody. Two or three notes are enough.':this.mode==='jam'?'Chords low, melody high. Start simple.':'Play anything. Leaving space is part of playing.'),t0+this.cnt*bt-0.05);this.run(0,this.w.plan?this.w.plan.N:l.form?l.R.length:null,t0+this.cnt*bt,o)}
@@ -3635,14 +3638,14 @@ class FlowPage{
   if(md==='comp'&&PASS[l.id]&&played>3)this.passRep(N,l,played,s);
   save();this.show();if(!quiet&&isPhone())$('flRep').scrollIntoView({block:'nearest'})}
  /* the last take again, with the band */
- hear(h){if(this.back&&!h){this.halt();return this.show()}const T=this.take;if(!T)return;audio.resume();this.halt();this.pick=h==='all'?null:h||this.pick;this.band=flowBand(this.l,this.key,{mode:this.mode,bass:this.bassOn,keys:true,feel:feelId(),dyn:T.w&&T.w.dyn||(this.l.form?songDyn(this.l):null),line:T.w&&T.w.line});this.back=true;this.show();const b=this.l.b,bt=60/this.bpm,from=Math.max(0,T.bars-16),o=this.band.mk(),me=audio.bus(audio.sfx),t0=audio.now()+0.2;
+ hear(h){if(this.back&&!h){this.halt();return this.show()}const T=this.take;if(!T)return;audio.resume();this.halt();this.pick=h==='all'?null:h||this.pick;this.band=flowBand(this.l,this.key,{mode:this.mode,bass:this.bassOn,keys:true,feel:feelId(),dyn:T.w&&T.w.dyn||(this.l.form?songDyn(this.l):null),line:T.w&&T.w.line});this.back=true;this.show();const b=this.l.b,bt=60/this.bpm,from=Math.max(0,T.bars-16),o=this.band.mk(),me=audio.bus(audio.sfx),t0=audio.now()+0.2;me.mine=true;
   T.N.forEach(x=>{const k=x.b-from*b;if(k<-0.4||this.pick&&T.two&&x.h!==this.pick)return;audio.piano(x.m,Math.max(audio.now(),t0+k*bt),Math.max(0.05,x.d*bt),(x.v||90)/127,me);audio.later(()=>{this.flash(x.m)},t0+k*bt)});this.run(from,T.bars-from,t0,o)}
  /* a tune built around a passing chord: did its pulling note come through? */
  passRep(N,l,played,s){const P=PASS[l.id],r=l.R[P.bar],p=pc(this.key+P.x),B=[];for(let i=P.bar;i<played;i+=l.R.length)B.push(N.filter(x=>Math.floor(x.b/l.b+0.06)===i&&chordPcs(r,this.key).includes(pc(x.m))).some(x=>pc(x.m)===p));if(!B.length||!this.rep||!this.rep.tip)return;const h=B.filter(Boolean).length,q=ch(r),n=toneName(pc(this.key+q.o),crC(r,this.key),q.c.f.find(t=>pc(q.o+TONE[t])===P.x)),nm=crName(r,this.key),nx=crName(l.R[P.bar+1],this.key);
   if(h<B.length*0.6||B.length<2)this.rep={...this.rep,done:false,tip:{h:'',tip:h<B.length*0.6?`In ${nm}, make sure ${n} is there. It's the note that leads into ${nx}.`:`You played ${nm} with ${n} in it. Go round the tune at least twice to finish this step.`}};
   else if(s&&(s.chg==null||s.chg>=0.6)){const was=MS().done[P.step];MS().done[P.step]=was||Date.now();const c=mvCur();this.rep={...this.rep,done:true,good:`${nm} led into ${nx} ${h} of ${B.length} times, with ${n} in it.`+(was?'':' That finishes this step in Chord moves.'),act:c&&!was?{t:'Back to Chord moves',go:'moves'}:null}}}
  finishBack(){if(this.on)return this.stop();if(this.back){this.halt();this.show()}}
- flash(m){const p=this.el.querySelector(`.pad[data-m="${m}"]`);[p].concat(Kbd.els[m]&&!G()?Kbd.els[m]:G()?Kbd.at(m):[]).filter(Boolean).forEach(e=>{e.classList.add('on');setTimeout(()=>e.classList.remove('on'),180)})}
+ flash(m){const p=this.el.querySelector(`.pad[data-m="${m}"]`);if(p)[p].forEach(e=>{e.classList.add('on');setTimeout(()=>e.classList.remove('on'),180)})}
  say(h){const s=$('flSay');if(s)s.innerHTML=h}
  /* a new bar: move the marker, retune the pads, move the guide dots. Only small changes, so playing never waits for the screen. */
  at(n){this.now=n;if(this.sit)return this.sitAt(n);const l=this.l,i=n<0?0:n%l.R.length,q0=l.form&&partAt(l,i),pg=q0?q0.a+Math.floor(q0.i/4)*4:Math.floor(i/4)*4;if(pg!==this.pg||n<0||l.form){this.pg=pg;this.fill()}this.mapAt(n);
@@ -3768,11 +3771,13 @@ function renderSetup(main){
   <p>Current offset: <b id="calV">${S.calib} ms</b> <button class="btn small" id="calGo">Calibrate</button> <button class="btn small" id="calReset">Reset</button></p><p id="calSt" class="small muted"></p></div>
   <div class="card"><h3>4 · Microphone (for singing checks)</h3><p class="muted small">Turn on the mic with the 🎤 button at the top. Sing or hum a note: the top button shows the pitch it hears. Headphones keep the app's sound out of the mic.</p>
   <p>Mic: <b id="micSt">${Mic.on?'on':'off'}</b></p></div>
-  <div class="card"><h3>5 · Practice settings</h3><label>Keys <select id="keyMode"><option value="random">Random key every time (recommended)</option>${KEYN.map((k,i)=>`<option value="${i}">Always ${k}</option>`).join('')}</select></label></div>`;
+  <div class="card"><h3>5 · Practice settings</h3><label>Keys <select id="keyMode"><option value="random">Random key every time (recommended)</option>${KEYN.map((k,i)=>`<option value="${i}">Always ${k}</option>`).join('')}</select></label>
+  <p style="margin-bottom:0"><label><input type="checkbox" id="keyLit" ${S.lights?'checked':''}> Light up the keys while the app plays</label><br><span class="small muted">Blue is the app and gold is you. The keys stay dark while you're still finding the answer by ear.</span></p>
+  <p style="margin-bottom:0"><label><input type="checkbox" id="bassLit" ${S.litBass?'checked':''} ${S.lights?'':'disabled'}> Light up the bass notes too</label> <span class="small muted">(in purple)</span></p></div>`;
  const upd=()=>{$('stMidi').textContent=Input.status==='ok'?'Connected: '+Input.devices.join(', '):Input.status==='none'?'No MIDI device found':Input.status==='denied'?'Blocked: allow MIDI in the browser\'s site settings (lock icon in the address bar)':Input.status==='unsupported'?'This browser has no Web MIDI. Use Chrome or Edge.':'Not started'};upd();
  $('keyMode').value=S.keyMode;$('keyMode').onchange=e=>{S.keyMode=e.target.value;save()};
  if($('pFix'))$('pFix').onclick=()=>{audio.restart();audio.piano(60,audio.now()+0.1,1.2,0.7,audio.sfx)};
- $('reMidi').onclick=()=>Input.initMIDI().then(upd);$('echo').onchange=e=>{S.echo=e.target.checked;save()};
+ $('reMidi').onclick=()=>Input.initMIDI().then(upd);$('echo').onchange=e=>{S.echo=e.target.checked;save()};$('keyLit').onchange=e=>{S.lights=e.target.checked;save();$('bassLit').disabled=!S.lights;if(!S.lights)Kbd.dark()};$('bassLit').onchange=e=>{S.litBass=e.target.checked;save();Kbd.dark()};
  const mon=()=>{const r=Input.recent.slice(-12);$('mon').innerHTML=r.map(x=>`<div class="n"><div class="v" style="height:${Math.round(x.vel/127*50)+2}px"></div>${nn(x.note)}<br><span class="muted">${x.vel}</span></div>`).join('');
   const v=Input.recent.slice(-30).map(x=>x.vel);if(v.length>=12){const sd=Math.sqrt(avg(v.map(x=>(x-avg(v))**2)));
    $('velMsg').innerHTML=sd<3?'<span style="color:var(--warn)">⚠ Every note arrives at almost the same loudness. Touch response looks <b>off</b>. Turn it on in the piano\'s settings so the app can judge your dynamics.</span>':`<span style="color:var(--good)">✓ Touch response works</span> (velocity ${Math.min(...v)}–${Math.max(...v)}).`}};
