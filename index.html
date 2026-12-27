@@ -1682,9 +1682,18 @@ const inKey=(c,p,t)=>c.id==='dim7'&&pc(p-t)===1&&[1,3,6,8,10].includes(p)?{...c,
 const swapOf=p=>{const q=pc(p+6);return{p:q,c:q===6?{...lib('7'),rn:'G♭'}:lib('7')}};
 const M251=[[2,'m7'],[7,'7'],[0,'maj7']],MSWAP=[[2,'m7'],[1,'7'],[0,'maj7']];
 /* put a move on the keys: the bass steps smoothly, and the right hand moves as little as it can */
-function placeMove(mv,t){let prev=null,bass=null;return mv.map(([off,id])=>{const p=pc(t+off),c=inKey(lib(id),p,t);
+function placeMove(mv,t){if(mv.some(x=>x[2]))return placeSlash(mv,t);let prev=null,bass=null;return mv.map(([off,id])=>{const p=pc(t+off),c=inKey(lib(id),p,t);
  if(bass==null)bass=48+p>54?36+p:48+p;else{let b=[-12,0,12].map(o=>36+p+o).concat(60+p).filter(m=>m>=40&&m<=55);bass=b.sort((x,y)=>Math.abs(x-bass)-Math.abs(y-bass)||x-y)[0]}
  const ns=prev?nearChord(p,c,prev,bass):placeChord(p,c,0,{root:1,lr:bass,lo:57});prev=ns;return{name:cName(p,c),p,c,ns}})}
+/* slash chords: the letter after the slash is the lowest note. A third number in a move says how far that note is above the chord's root. */
+function placeSlash(mv,t){const BP=mv.map(x=>pc(t+x[0]+(x[2]||0))),walk=m=>{const W=[m];BP.slice(1).forEach(b=>{const l=W[W.length-1];W.push([24,36,48].map(o=>o+b).filter(x=>x>=39&&x<=55).sort((x,y)=>Math.abs(x-l)-Math.abs(y-l)||x-y)[0])});return W},cost=W=>W.slice(1).reduce((a,m,i)=>a+Math.abs(m-W[i]),0)*10+Math.abs(avg(W)-47),BW=[36,48].map(o=>o+BP[0]).filter(m=>m>=39&&m<=55).map(walk).sort((x,y)=>cost(x)-cost(y))[0];
+ let prev=null;return mv.map(([off,id,sl],i)=>{const p=pc(t+off),c=inKey(lib(id),p,t),s=sl||0,b=pc(p+s),bt=c.f.find(x=>TONE[x]===s),bn=!s?rootName(p,c):bt?toneName(p,c,bt):KEYN[b];
+ const bass=BW[i];
+ /* a bigger chord leaves its bass note to the left hand, then its 5th */
+ let T=c.f.slice();if(T.length>3)T=T.filter(x=>TONE[x]!==s);if(T.length>4)T=T.filter(x=>x!=='5');T.sort((x,y)=>TONE[x]-TONE[y]);
+ let best=null;for(let k=0;k<T.length;k++){const R=T.slice(k).concat(T.slice(0,k));for(let lo=57;lo<=68;lo++){let m=lo;const ms=R.map(x=>{while(pc(m)!==pc(p+TONE[x]))m++;return m++});const v=prev?ms.reduce((a,x)=>a+Math.min(...prev.map(y=>Math.abs(x-y))),0)+prev.reduce((a,x)=>a+Math.min(...ms.map(y=>Math.abs(x-y))),0)+Math.abs(avg(ms)-64)*0.1:Math.abs(avg(ms)-64);if(!best||v<best.v-1e-9)best={v,ms,R}}}
+ prev=best.ms;const g=best.ms,F=g.length===3?(g[1]-g[0]<g[2]-g[1]?[1,2,5]:[1,3,5]):[1,2,3,5];
+ return{name:cName(p,c)+(s?'/'+bn:''),p,c,b,bn,bt,ns:[{m:bass,f:1,h:'L',t:bt||'1',nm:bn}].concat(g.map((m,j)=>({m,f:F[j],h:'R',t:best.R[j],nm:toneName(p,c,best.R[j])})))}})}
 function playMove(seq,o={}){audio.stopAll();const b=audio.bus(),t=audio.now()+0.1,B=o.beat||1.25;seq.forEach((x,i)=>{const d=i===seq.length-1?2.3:B*0.97,L=x.ns.filter(n=>n.h==='L'),R=x.ns.filter(n=>n.h==='R');
   if(o.bass){audio.bass(L[0].m,t+i*B,d,b,1.1);if(!o.only)playPlaced(R.map(n=>n),t+i*B,d,b)}else playPlaced(x.ns,t+i*B,d,b);
   if(o.on)audio.later(()=>o.on(i),t+i*B)});return t+(seq.length-1)*B+2.3}
@@ -1743,10 +1752,32 @@ const PASS={pdim:{step:'l3c',bar:1,x:1},sec5:{step:'l4c',bar:1,x:1}};
 const passMod=(id,title,les,desc,tips,A,B,hint,why)=>({id,title,eyebrow:'Chord moves · Lesson '+les,desc,tips,levels:['One key (C), bass brought out','Any key, bass brought out','Any key, full chords'],
  newItem(level){const t=level===1?0:randInt(0,11),two=Math.random()<0.5,a=placeMove(A.mv,t),b=placeMove(B.mv,t),q=two?b:a;return pickOne({right:two?B.n:A.n,labels:[A.n,B.n],prompt:'What comes <b>in the middle</b>?',play:()=>playMove(q,{bass:level<3}),hint,
   fb:()=>`${names(q)}<br><span class="muted small">${why(two,q)}</span>`,extra:[{label:'▶ '+A.n,fn:()=>playMove(a)},{label:'▶ '+B.n,fn:()=>playMove(b)},{label:'▶ This one, bass only',fn:()=>playMove(q,{bass:1,only:1})}]})}});
-const bassOf=q=>q.map(x=>rootName(x.p,x.c)).join(' – ');
+const bassOf=q=>q.map(x=>x.bn||rootName(x.p,x.c)).join(' – ');
 const MV3S=passMod('mv3s','Spot the passing chord',3,'Three chords play. Say whether a passing chord slips in before the last one.','Listen <b>low</b>. Without it, the bass stays put and then steps up. With it, the bass climbs in two half steps, and the middle chord sounds tense.',{n:'No passing chord',mv:MSTR},{n:'Passing chord',mv:MPDIM},'hum the bass. Does it stay, or does it start climbing?',(two,q)=>two?`Bass: ${bassOf(q)}, climbing by half steps.`:`Bass: ${bassOf(q)}. It waits, then steps up.`);
 const MV4S=passMod('mv4s','Which passing chord?',4,'Two passing chords can lead to the same place. Say which one you hear.','Listen <b>low</b> again. The diminished chord slides up by half steps. The 5 of the next chord makes the bass leap.',{n:'Passing diminished',mv:MPDIM},{n:'5 of the next chord',mv:MSEC},'hum the bass. A slide means diminished. A leap means the 5.',(two,q)=>`Bass: ${bassOf(q)}, ${two?'leaping':'sliding up by half steps'}.`);
-const MVMODS=[MV1R,MV2S,MV2F,MV2U,MV3S,MV4S];
+/* slash chords */
+const MSL0=[[0,'maj'],[0,'maj'],[5,'maj']],MSL=[[0,'maj'],[0,'maj',4],[5,'maj']],MSLIDE=[[2,'m7',7],[1,'9',7],[0,'maj',7]];
+const SPOTN={0:'Root',3:'3rd',4:'3rd',7:'5th',10:'7th',11:'7th',5:'Another note'};
+const MV5S={id:'mv5s',title:'Spot the bass note',eyebrow:'Chord moves · Lesson 5',desc:'One chord plays with different notes at the bottom. Say which note of the chord is in the bass.',
+ levels:['One key (C): root or 3rd','Any key: root, 3rd or 5th','7th chords: root, 3rd, 5th or 7th','Also a bass note from outside the chord'],
+ tips:'Hum the lowest note, then slide your voice down or up to where the chord feels settled. If you were already there, it\'s the <b>root</b>. The <b>3rd</b> in the bass leans forward, as if it wants to move on. The <b>5th</b> sounds open and hangs in the air. The <b>7th</b> wants to step down. <b>Another note</b> sounds like it\'s waiting.',
+ newItem(level){const t=level===1?0:randInt(0,11),id=rand(level===1?['maj']:level===2?['maj','min']:['7','m7','maj7']),c=lib(id),three=c.f.includes('b3')?3:4,sev=c.f.includes('7')?11:10;
+  const L=level===1?[0,three]:level===2?[0,three,7]:level===3?[0,three,7,sev]:[0,three,7,sev,5],s=rand(L),q=s===5&&id!=='m7'?'m7':id,A=placeSlash([[0,q],[0,q,s]],t),x=A[1],two=level<3,labels=L.map(z=>SPOTN[z]),again=o=>playMove(two?A:[x],{bass:1,beat:1.7,...o});
+  return pickOne({right:SPOTN[s],labels,prompt:two?'First the plain chord, then again. What\'s in the <b>bass</b> the second time?':'What\'s in the <b>bass</b>?',play:()=>again(),hint:two?'hum the first bass note and keep it. Is the second one the same, or higher?':'hum the lowest note, then find the note where the chord feels settled.',
+   fb:()=>`<b>${x.name}</b><br><span class="muted small">${!s?`${x.bn} is the root, so there's no slash.`:s===5?`${x.bn} isn't part of ${A[0].name}. Over it, the chord sounds like it's waiting to move, much like a sus chord.`:`${x.bn} is at the bottom. It's the ${SPOTN[s]} of ${A[0].name}.`}</span>`,
+   extra:[{label:'▶ Plain, then this one',fn:()=>playMove(A,{bass:1,beat:1.7})},{label:'▶ Bass only',fn:()=>playMove(A,{bass:1,only:1,beat:1.7})}]})}};
+const MV5F={id:'mv5f',title:'Play what you see',eyebrow:'Chord moves · Lesson 5',desc:'You see a slash chord. Play it with the right note at the bottom.',
+ levels:['3rd in the bass: C, F and G','3rd or 5th in the bass, any key','7th chords, and bass notes from outside'],
+ tips:'Read it in two halves. <b>Before</b> the slash is the chord, for your right hand. <b>After</b> the slash is one single note, for your left hand. F/A is an F chord with A at the bottom.',
+ newItem(level){const t=level===1?rand([0,5,7]):randInt(0,11),id=rand(level===1?['maj']:level===2?['maj','min']:['7','m7','maj7','m7']),c0=lib(id),three=c0.f.includes('b3')?3:4,s=level===1?three:level===2?rand([three,7]):id==='m7'&&Math.random()<0.4?5:rand([three,7,c0.f.includes('7')?11:10]),x=placeSlash([[0,id,s]],t)[0],p=x.p,c=x.c,plain=cName(p,c);let api,done=false,near=false,tm=null;
+  const need=c.f.filter(z=>c.f.length<4||z!=='5'),read=h=>{const m=[...h].sort((a,b)=>a-b),P=new Set(m.map(pc)),ok=new Set(c.f.map(z=>pc(p+TONE[z])).concat(x.b));return{full:need.every(z=>P.has(pc(p+TONE[z]))),clean:[...P].every(z=>ok.has(z)),low:pc(m[0])===x.b,m}};
+  const fin=(ok,h)=>{done=true;clearTimeout(tm);Kbd.mark(x.ns.map(n=>n.m),'target');let fb=`<b>${x.name}</b><br><span class="muted small">Left hand ${x.bn}, right hand ${x.ns.slice(1).map(n=>n.nm).join(' ')}.</span>`;if(!ok&&h)fb=(h.full&&h.clean?`The chord was right, but ${midName(h.m[0],t)} was at the bottom. `:`That had other notes in it. `)+fb;
+   api.setExtra([{label:'▶ '+x.name,fn:()=>playMove([x])},{label:`▶ Plain ${plain}, then ${x.name}`,fn:()=>playMove(placeSlash([[0,id],[0,id,s]],t),{beat:1.7})}]);api.finish({correct:ok,feedback:fb})};
+  return{tonic:null,start(a){api=a;api.setPrompt(`Play <span class="big" style="font-size:34px;letter-spacing:0">${x.name}</span>`);api.setStatus('Hold the whole chord, with the note after the slash at the bottom.')},
+   replay(){audio.stopAll();playMove([{...x,ns:placeSlash([[0,id]],t)[0].ns}]);if(!done)api.setStatus(`That was plain ${plain}. Now put ${x.bn} under it.`)},
+   onNote(){if(done)return;clearTimeout(tm);tm=setTimeout(()=>{if(done)return;const h=read(Input.held);if(h.m.length<3)return;if(h.full&&h.clean){if(h.low)return fin(true);if(near)return;near=true;return api.setStatus(`That's ${plain}. Now put <b>${x.bn}</b> at the bottom, lower than everything else.`)}if(new Set(h.m.map(pc)).size>=c.f.length&&!h.clean)fin(false,h)},420)},
+   hint(){api.setStatus(`Hint: ${plain} is ${c.f.map(z=>toneName(p,c,z)).join(' ')}. Left hand plays only ${x.bn}.`)},reveal(){if(!done)fin(false,null)}}}};
+const MVMODS=[MV1R,MV2S,MV2F,MV2U,MV3S,MV4S,MV5S,MV5F];
 
 /* ---- lessons ---- */
 const LESSONS=[
@@ -1758,10 +1789,13 @@ const LESSONS=[
  {id:'l3',title:'The passing diminished',sub:'A tense little chord that fills the gap between two others.',A:MSTR,B:MPDIM,lab:['Without it','With the passing chord'],steps:[
   {id:'l3h',kind:'hear',name:'Hear it',what:'The same two chords, without it and with it.'},{id:'mv3s',kind:'mod',mod:MV3S,name:'Spot it',what:'Say whether a passing chord slipped in.'},{id:'l3p',kind:'play',pat:'pdim',name:'Play it',what:'With both hands: first with no clock, then with the click.'},{id:'l3c',kind:'comp',loop:'pdim',name:'Use it in Comp',what:'Play it with the band, under a melody.'}]},
  {id:'l4',title:'The 5 of the next chord',sub:'Any chord can have its own 5 chord in front of it.',A:MSTR,B:MSEC,lab:['Without it','With the passing chord'],steps:[
-  {id:'l4h',kind:'hear',name:'Hear it',what:'The same two chords, without it and with it.'},{id:'mv4s',kind:'mod',mod:MV4S,name:'Tell them apart',what:'Diminished, or the 5 of the next chord?'},{id:'l4p',kind:'play',pat:'sec5',name:'Play it',what:'With both hands: first with no clock, then with the click.'},{id:'l4c',kind:'comp',loop:'sec5',name:'Use it in Comp',what:'Play it with the band, under a melody.'}]}
+  {id:'l4h',kind:'hear',name:'Hear it',what:'The same two chords, without it and with it.'},{id:'mv4s',kind:'mod',mod:MV4S,name:'Tell them apart',what:'Diminished, or the 5 of the next chord?'},{id:'l4p',kind:'play',pat:'sec5',name:'Play it',what:'With both hands: first with no clock, then with the click.'},{id:'l4c',kind:'comp',loop:'sec5',name:'Use it in Comp',what:'Play it with the band, under a melody.'}]},
+ {id:'l5',title:'Slash chords',sub:'The same chord with a different note at the bottom, so the bass moves smoothly.',free:1,A:MSL0,B:MSL,C:MSLIDE,lab:['Plain','With a slash chord','A slide into home'],steps:[
+  {id:'l5h',kind:'hear',name:'Hear it',what:'What the slash means, and what it does to the bass.'},{id:'mv5s',kind:'mod',mod:MV5S,name:'Spot it',what:'Say which note of the chord is in the bass.'},{id:'mv5f',kind:'mod',mod:MV5F,name:'Find it',what:'See a slash chord and play it.'},
+  {id:'l5p',kind:'play',pat:'slash',name:'Play it',what:'The bass climbs from the 1 chord to the 4 chord.'},{id:'l5s',kind:'play',pat:'slide',name:'Play the slide',what:'Three slash chords, and the bass slides down into home.'},{id:'l5c',kind:'comp',loop:'slash',name:'Use it with the band',what:'There\'s no bass player, so your left hand is the bass.'}]}
 ];
 function MS(){const m=store.mv=store.mv||{};m.done=m.done||{};return m}
-const MOVEAREA={id:'moves',title:'Chord moves',why:'Three chords that lead home, connected smoothly and in time.',keys:MAJKEYS,hands:['B'],pats:[{id:'251',name:'2-5-1',start:50,goal:80,mv:M251},{id:'swap',name:'2-5-1 with the tritone swap',start:50,goal:80,mv:MSWAP},{id:'pdim',name:'Passing diminished',start:50,goal:80,mv:MPDIM},{id:'sec5',name:'The 5 of the next chord',start:50,goal:80,mv:MSEC}],
+const MOVEAREA={id:'moves',title:'Chord moves',why:'Three chords that lead home, connected smoothly and in time.',keys:MAJKEYS,hands:['B'],pats:[{id:'251',name:'2-5-1',start:50,goal:80,mv:M251},{id:'swap',name:'2-5-1 with the tritone swap',start:50,goal:80,mv:MSWAP},{id:'pdim',name:'Passing diminished',start:50,goal:80,mv:MPDIM},{id:'sec5',name:'The 5 of the next chord',start:50,goal:80,mv:MSEC},{id:'slash',name:'Slash chord, climbing',start:50,goal:80,mv:MSL},{id:'slide',name:'Slash chords, the slide',start:50,goal:80,mv:MSLIDE}],
  /* the warm-up only brings in moves whose playing step has been reached */
  auto(){return this.pats.filter(p=>{const s=playStep(p.id);return stepDone(s)||mvStarted(s)||mvCur()===s})},warm(){return this.auto().length>0}};
 TAREAS.push(MOVEAREA);
@@ -1793,9 +1827,9 @@ class MovesPage{
  destroy(){audio.stopAll()} onNote(){} onSung(){}
  replay(){const b=this.hearId&&$('mPlay0');if(b)b.click()} spaceKey(){this.replay()}
  render(){const cur=mvCur();setKey(null);
-  this.el.innerHTML=`<div class="card"><h2>Chord moves</h2><p class="muted" style="margin-bottom:0">Short chord moves you'll meet in real songs. For each one you hear it, learn to spot it, then get it into your hands. Listening and finding steps are solid when 9 of your last 10 are right at the last level. Playing steps are solid when you reach the goal tempo in one key, and band steps when the passing chord comes through in Comp.</p></div>`
+  this.el.innerHTML=`<div class="card"><h2>Chord moves</h2><p class="muted" style="margin-bottom:0">Short chord moves you'll meet in real songs. For each one you hear it, learn to spot it, then get it into your hands. Listening and finding steps are solid when 9 of your last 10 are right at the last level. Playing steps are solid when you reach the goal tempo in one key, and band steps when the new chord comes through in Comp.</p></div>`
   +LESSONS.map((l,i)=>`<div class="card"><div class="thead"><div><div class="eyebrow">Lesson ${i+1}</div><h3 style="font-size:19px;margin:0">${l.title}</h3><p class="muted" style="margin:2px 0 0">${l.sub}</p></div><span class="spacer"></span>${lessonDone(l)?'<span class="pill ok">✓ Solid</span>':''}</div>
-   ${i&&!lessonDone(LESSONS[i-1])?`<p class="small muted" style="margin-bottom:0">Easiest once Lesson ${i} is solid, but you can start whenever you like.</p>`:''}
+   ${i&&!l.free&&!lessonDone(LESSONS[i-1])?`<p class="small muted" style="margin-bottom:0">Easiest once Lesson ${i} is solid, but you can start whenever you like.</p>`:''}
    <div class="mvsteps">${l.steps.map((s,j)=>{const d=stepDone(s),st=mvStarted(s);let info='';
     if(s.kind==='mod'){const lv=Stats.level(s.id),p=Stats.progress(s.id);info=st?`Level ${lv} of ${s.mod.levels.length} · ${p.c}/${p.n} of last 10`:`${s.mod.levels.length} levels`}
     else if(s.kind==='play'){const n=goalKeys(s.pat);const b=Math.max(0,...MOVEAREA.keys.map(k=>(TS().ex[`moves|${s.pat}|${k}|B`]||{best:0}).best));info=n?`Goal tempo in ${n} of 12 keys`:b?`Best ${b} bpm · goal 80`:'Goal 80 bpm'}
@@ -1803,15 +1837,16 @@ class MovesPage{
   +`<div class="card"><p class="small muted" style="margin:0">After "Hear it", your current step also comes up by itself: listening and finding steps in the daily session, playing steps in the technique warm-up.</p></div>`;
   this.el.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>openStep(b.dataset.s))}
  renderHear(){const L=LESSONS.find(l=>l.steps[0].id===this.hearId),two=L.id!=='l1',t=this.t,A=placeMove(L.A||M251,t),B=placeMove(L.B||MSWAP,t),k=KEYN[t];setKey(t);
-  const V=two?(L.lab||['Normal','With the swap']).map((n,i)=>[n,[A,B][i]]):[['The 2-5-1',A]],v=A[1],s=B[1];
+  const V=two?(L.lab||['Normal','With the swap']).map((n,i)=>[n,[A,B,L.C&&placeMove(L.C,t)][i]]):[['The 2-5-1',A]],v=A[1],s=B[1];
   const g=j=>toneName(s.p,s.c,s.c.f[j]),e=A[2];
   const text=L.id==='l3'?`<p>In ${k}, the bass has a gap to cross between <b>${A[0].name}</b> and <b>${e.name}</b>. The passing chord, <b>${s.name}</b>, sits right in the middle of it: <b>${bassOf(B)}</b>.</p><p>It sounds tense because its notes want to move. <b>${g(0)}</b> pulls up into ${toneName(e.p,e.c,'1')}, and <b>${g(3)}</b> pulls down into ${toneName(e.p,e.c,'5')}. When ${e.name} arrives, it feels like you meant to go there.</p>`
    :L.id==='l4'?`<p>You know how the 5 chord pulls you home. Any chord can borrow that pull. To lead into <b>${e.name}</b>, count to its own 5 and make it a 7th chord: <b>${s.name}</b>.</p><p>The note that does the work is <b>${g(1)}</b>, which isn't in the key of ${k}. It pulls up into ${toneName(e.p,e.c,'1')}. The bass leaps, <b>${bassOf(B)}</b>, where the diminished chord would slide.</p>`
+   :L.id==='l5'?`<p>The letter after the slash is the bass note. <b>${s.name}</b> is an ordinary ${B[0].name} chord with <b>${s.bn}</b> at the bottom instead of ${B[0].name}.</p><p>People use it to make the bass move. Plain, it waits and then jumps: <b>${bassOf(A)}</b>. With the slash chord it climbs: <b>${bassOf(B)}</b>.</p><p>The slide is the tritone swap from Lesson 2 with the 5th of every chord in the bass, so it goes down by half steps: <b>${bassOf(V[2][1])}</b>.</p>`
    :two?`<p>In ${k}, the 5 chord is <b>${v.name}</b>. The swap plays <b>${s.name}</b> in its place, a tritone (six half steps) away.</p><p>It works because both chords hold the same two keys that create the pull: <b>${toneName(v.p,v.c,'3')}</b> and <b>${toneName(v.p,v.c,'b7')}</b>. Only what's underneath changes. The normal bass leaps, <b>${A.map(x=>rootName(x.p,x.c)).join(' – ')}</b>. The swapped bass slides, <b>${B.map(x=>rootName(x.p,x.c)).join(' – ')}</b>.</p>`
    :`<p>The numbers are the chord roots, counted from home. In ${k} they are <b>${A.map(x=>rootName(x.p,x.c)).join(', ')}</b>.</p><p>Each chord has a job. <b>${A[0].name}</b> sets things up, <b>${v.name}</b> creates a pull, and <b>${A[2].name}</b> is home. Listen for the bass leaping each time, while the upper notes barely move.</p>`;
   const nx=L.steps[1];
   this.el.innerHTML=`<div class="card tcard"><div class="thead"><div><div class="eyebrow">Chord moves · Lesson ${LESSONS.indexOf(L)+1}</div><h2>${L.title}: hear it</h2></div><span class="spacer"></span><label class="small muted">Key <select id="mKey">${KEYN.map((n,i)=>`<option value="${i}" ${i===t?'selected':''}>${n}</option>`).join('')}</select></label></div>${text}
-   ${V.map(([n,q],i)=>`<div class="mvrow"><span class="muted small lbl">${n}</span><div class="tstrip" id="mS${i}" style="margin:0">${q.map((x,j)=>`<span class="tn wide" data-j="${j}">${x.name}<i>bass ${rootName(x.p,x.c)}</i></span>`).join('')}</div><button class="btn small primary" id="mPlay${i}">▶ Play</button><button class="btn small" id="mBass${i}">▶ Bass only</button></div>`).join('')}
+   ${V.map(([n,q],i)=>`<div class="mvrow"><span class="muted small lbl">${n}</span><div class="tstrip" id="mS${i}" style="margin:0">${q.map((x,j)=>`<span class="tn wide" data-j="${j}">${x.name}<i>bass ${x.bn||rootName(x.p,x.c)}</i></span>`).join('')}</div><button class="btn small primary" id="mPlay${i}">▶ Play</button><button class="btn small" id="mBass${i}">▶ Bass only</button></div>`).join('')}
    <div id="mZoom">${zoomKeys(A[0].ns,true,V.flatMap(x=>x[1]).flatMap(x=>x.ns))}</div>
    <div class="row controls"><button class="btn" id="mBack">← Chord moves</button><span class="spacer"></span><button class="btn primary" id="mNext" >Next: ${nx.name} →</button></div></div>`;
   const all=V.flatMap(x=>x[1]).flatMap(x=>x.ns);
@@ -2007,7 +2042,8 @@ const song=id=>placed(allSongs().find(s=>s.id===id)||SONGS[0]);
 
 /* ================= CREATE: THE RULES ================= */
 /* A chord is stored as "distance above home:type", so a saved version works in any key. */
-const ch=x=>{const [o,id]=x.split(':');return{o:+o,id,c:lib(id),k:x}};
+/* In the built-in tunes a chord can also name its bass: 0:maj/4 has the note four half steps above its root at the bottom. */
+const ch=x=>{const [o,z]=x.split(':'),[id,s]=z.split('/');return{o:+o,id,c:lib(id),k:x,b:s?pc(+o+ +s):+o,s:+s||0}};
 const okChord=x=>typeof x==='string'&&/^(\d|1[01]):\w+$/.test(x)&&!!lib(x.split(':')[1]);
 /* spelled for the key: a passing chord on the way up gets a sharp, a borrowed chord gets a flat */
 function crRoot(o,id,key){const up=id==='dim7'||id==='m7b5',D=[[0,0],up?[0,1]:[1,-1],[1,0],up?[1,1]:[2,-1],[2,0],[3,0],up?[3,1]:[4,-1],[4,0],up?[4,1]:[5,-1],[5,0],[6,-1],[6,0]][o];
@@ -2015,9 +2051,10 @@ function crRoot(o,id,key){const up=id==='dim7'||id==='m7b5',D=[[0,0],up?[0,1]:[1
  return Math.abs(d)>1||['F♭','C♭','E♯','B♯'].includes(n)&&!(KM&&key===3&&n==='C♭')?NAMES[p]:n}
 const crC=(x,key)=>{const q=ch(x);return{...q.c,rn:crRoot(q.o,q.id,key)}};
 /* the chord's number counted from home, with its color in short: 1m, b6, 7 half-diminished */
-const crDeg=x=>{const q=ch(x),f=q.c.f,h=t=>f.includes(t);return DEG[q.o]+(h('b3')?h('b5')?h('b7')?'ø':'°':'m':h('#5')&&!h('b7')?'+':'')};
+const slName=(x,key)=>{const q=ch(x),t=q.s&&q.c.f.find(z=>TONE[z]===q.s);return!q.s?'':'/'+(t?toneName(pc(key+q.o),crC(x,key),t):crRoot(q.b,'maj',key))};
+const crDeg=x=>{const q=ch(x),f=q.c.f,h=t=>f.includes(t);return DEG[q.o]+(h('b3')?h('b5')?h('b7')?'ø':'°':'m':h('#5')&&!h('b7')?'+':'')+(q.s?'/'+DEG[q.b]:'')};
 const degHTML=x=>`<i class="dg">${crDeg(x)}</i>`;
-const crName=(x,key)=>{const c=crC(x,key);return c.rn+c.sym};
+const crName=(x,key)=>{const c=crC(x,key);return c.rn+c.sym+slName(x,key)};
 const melName=(n,key)=>{const L='CDEFGAB',LP=[0,2,4,5,7,9,11],li=(L.indexOf(keyN(key,KM)[0])+n.dg-1)%7,p=pc(key+n.o);let d=pc(p-LP[li]);if(d>6)d-=12;return Math.abs(d)>1?NAMES[p]:L[li]+(d===1?'♯':d===-1?'♭':'')};
 const TN={'1':'root','3':'3rd','b3':'♭3','5':'5th','7':'7th','b7':'♭7','9':'9th','6':'6th','13':'13th','2':'2nd','4':'4th','11':'11th'};
 const tn=t=>TN[t]||tLabel(t);
@@ -2094,14 +2131,14 @@ function crWhy(s,bar,x,next,key){const k=crKind(s,x,next),m=mainNote(s.bars[bar]
 const crTop=(s,key)=>(key<5?72:60)+key+12*(s.oct||0);
 function crVoice(s,R,key){const base=crTop(s,key);let prev=null,bass=null;
  return R.map((x,i)=>{if(!x)return null;const q=ch(x),c=crC(x,key),p=pc(key+q.o),mel=s.bars[i].filter(n=>n.o!=null).map(n=>base+n.o),top=mel.length?Math.min(...mel)-1:s.low?64:base;
-  const Bs=[];for(let m=38;m<=51;m++)if(pc(m)===p)Bs.push(m);const bs=Bs.sort((a,b)=>Math.abs(a-(bass==null?46:bass))-Math.abs(b-(bass==null?46:bass)))[0];
+  const Bs=[];for(let m=38;m<=51;m++)if(pc(m)===pc(key+q.b))Bs.push(m);const bs=Bs.sort((a,b)=>Math.abs(a-(bass==null?46:bass))-Math.abs(b-(bass==null?46:bass)))[0];
   let up=c.f.filter(t=>t!=='1'&&!(t==='5'&&c.f.length>4));if(c.f.length===3)up=c.f.slice();if(['7s11','maj7s11','13','maj13'].includes(c.id))up=up.filter(t=>t!=='9'&&!(c.id==='7s11'&&t==='13'));
   let best=null;const H=[];const go=(k)=>{if(k===up.length){const a=H.slice().sort((a,b)=>a.m-b.m),ms=a.map(z=>z.m);if(ms[ms.length-1]-ms[0]>14)return;let v=0;
     for(let j=1;j<ms.length;j++){const d=ms[j]-ms[j-1];if(d===1)v+=j===ms.length-1?5:2.5;if(d<3&&ms[j]<55)v+=3;if(d>7)v+=2}
     v+=Math.abs(avg(ms)-58)*0.35;ms.forEach(m=>{if(m>top)v+=3+(m-top)*0.6;if(m-bs<4)v+=4;if(mel.includes(m+1))v+=4});
     if(prev)v+=ms.reduce((s,m)=>s+Math.min(...prev.map(z=>Math.abs(z-m))),0)*0.7;if(!best||v<best.v)best={v,a};return}
    for(let m=50;m<=Math.max(top,64);m++)if(pc(m)===pc(p+TONE[up[k]])&&!H.some(z=>z.m===m)&&m>bs){H.push({m,t:up[k],h:'R',nm:toneName(p,c,up[k])});go(k+1);H.pop()}};go(0);
-  prev=best.a.map(z=>z.m);bass=bs;return[{m:bs,t:'1',h:'L',nm:c.rn}].concat(best.a)})}
+  prev=best.a.map(z=>z.m);bass=bs;return[{m:bs,t:q.s?q.c.f.find(z=>TONE[z]===q.s)||'1':'1',h:'L',nm:q.s?slName(x,key).slice(1):c.rn}].concat(best.a)})}
 /* where the melody begins, in beats before the first bar line */
 const zeroOf=s=>s.st?s.at[0]-s.st[0]:lenOf(s.pk);
 /* the box a place in the melody belongs to; the notes before the first chord count as the first box */
@@ -3241,7 +3278,8 @@ const LOOPS=[
  {id:'bitter',name:'Bittersweet',key:2,b:4,bpm:76,R:['0:maj7','9:m7','5:maj7','5:m6']},
  {id:'mswing',name:'Minor swing',min:1,key:8,b:4,bpm:88,feel:'swing',R:['0:min','8:maj','10:maj','0:min']},
  {id:'pdim',name:'Passing diminished',key:0,b:4,bpm:84,R:['0:maj7','1:dim7','2:m7','7:7']},
- {id:'sec5',name:'The 5 of the next chord',key:0,b:4,bpm:84,R:['0:maj7','9:7','2:m7','7:7']}
+ {id:'sec5',name:'The 5 of the next chord',key:0,b:4,bpm:84,R:['0:maj7','9:7','2:m7','7:7']},
+ {id:'slash',name:'Slash chords',you:1,key:0,b:4,bpm:76,R:['0:maj','7:maj/4','9:m7','0:maj/7','5:maj','0:maj/4','1:9/7','0:maj/7']}
 ];
 /* the player's own progressions: saved versions, and the one being worked on */
 function myLoops(){const c=CR(),out=[];allSongs().forEach(s=>{if(!c.s[s.id])return;const x=crSong(s.id),mk=(R,tag,nm,b)=>out.push({id:`${s.id}/${tag}`,name:nm,mine:true,min:s.min,key:x.key,b:[2,3,4].includes(b)?b:s.b,bpm:Math.max(60,Math.min(120,s.bpm)),R});
@@ -3250,7 +3288,7 @@ function FL(){const c=CR(),f=c.fl=c.fl&&typeof c.fl==='object'?c.fl:{};if(typeof
 const flowLoop=()=>{const f=FL();if(f.mode==='sit')return sitTune();return LOOPS.concat(FSONGS,myLoops(),trLoops()).find(l=>l.id===f.loop)||LOOPS[0]};
 const SCALE=l=>l.min?[0,2,3,5,7,8,10]:MAJ;
 const PENTA=l=>l.min?[0,3,5,7,10]:[0,2,4,7,9];
-const chordPcs=(x,key)=>{const q=ch(x);return q.c.f.map(t=>pc(key+q.o+TONE[t]))};
+const chordPcs=(x,key)=>{const q=ch(x);const T=q.c.f.map(t=>pc(key+q.o+TONE[t])),b=pc(key+q.b);return T.includes(b)?T:T.concat(b)};
 /* ten pads from the five safest notes of the key. When a chord brings in a note from outside the key, the pad next to it bends to that note. */
 function padNotes(l,key,x){const base=60+key,P=PENTA(l),B=P.map(()=>0);
  if(x){const q=ch(x),inn=chordPcs(x,key);q.c.f.forEach(t=>{const p=pc(key+q.o+TONE[t]);if(SCALE(l).includes(pc(p-key)))return;const c=[1,-1].map(d=>({d,i:P.findIndex((o,i)=>!B[i]&&!inn.includes(pc(key+o))&&pc(key+o+d)===p)})).filter(z=>z.i>=0);
@@ -3299,9 +3337,9 @@ function flowBand(l,key,w={mode:'solo',bass:true}){const has=k=>!w.only||w.only=
  const tune=w.mode==='comp'?flowTune(l,key,V):null;return{V,N,mk(){const b=audio.bus();b.gain.value=0.9;const g=v=>{const x=audio.ctx.createGain();x.gain.value=v;x.connect(b);return x};return{bus:b,dr:g(0.85),ba:g(isPhone()?0.42:0.32),ke:g(1.05),me:g(1.5)}},
   bar(o,n,t,bt){const i=n%N,v=V[i],low=m=>m>48?m-12:m,L=low(v[0].m),R=v.slice(1).map(z=>z.m),nx=low(V[(i+1)%N][0].m),b=l.b,J=()=>(Math.random()-0.5)*0.008,D=w.dyn?w.dyn(n):null,full=D?D.e>2:n>=Math.min(4,N),big=D?!!D.fill:n%8===7;if(D)o.dr.gain.setValueAtTime(0.85*(D.k==='build'?1:[0,0.6,0.85,1][D.e]),Math.max(audio.now(),t-0.02));
    /* the last chord rings, and nobody plays after it */
-   if(D&&D.end){audio.thump(t,o.dr,1);audio.noiseHit(t,o.dr,{freq:5200,dur:1.4,gain:0.14});if(w.mode!=='jam'||w.bass)audio.bass(L,t,b*bt*0.9,o.ba,1);if(w.mode==='solo')R.forEach((m,j)=>audio.piano(m,t+j*0.02,b*bt,0.6,o.ke));if(tune)FSND.lead(tune[n%tune.length][0].m,t,b*bt*0.8,o.me);return}
+   if(D&&D.end){audio.thump(t,o.dr,1);audio.noiseHit(t,o.dr,{freq:5200,dur:1.4,gain:0.14});if((w.mode!=='jam'||w.bass)&&!(l.you&&w.mode==='comp'))audio.bass(L,t,b*bt*0.9,o.ba,1);if(w.mode==='solo')R.forEach((m,j)=>audio.piano(m,t+j*0.02,b*bt,0.6,o.ke));if(tune)FSND.lead(tune[n%tune.length][0].m,t,b*bt*0.8,o.me);return}
 
-   const DK=D&&D.k;if(DK==='stop'){audio.thump(t,o.dr,0.8);audio.noiseHit(t,o.dr,{type:'bandpass',freq:1800,q:0.7,dur:0.1,gain:0.12});if(w.mode!=='jam'||w.bass)audio.bass(L,t,bt*0.45,o.ba,0.85);if(w.mode==='solo')R.forEach((m,j)=>audio.piano(m,t+j*0.005,bt*0.4,0.52,o.ke));if(D.i===D.of-1){const f=fe==='swing'||fe==='six'?[b-1,b-2/3,b-1/3]:[b-1,b-0.5,b-0.25];f.forEach(k=>audio.snare(t+k*bt,o.dr))}return}
+   const DK=D&&D.k;if(DK==='stop'){audio.thump(t,o.dr,0.8);audio.noiseHit(t,o.dr,{type:'bandpass',freq:1800,q:0.7,dur:0.1,gain:0.12});if((w.mode!=='jam'||w.bass)&&!(l.you&&w.mode==='comp'))audio.bass(L,t,bt*0.45,o.ba,0.85);if(w.mode==='solo')R.forEach((m,j)=>audio.piano(m,t+j*0.005,bt*0.4,0.52,o.ke));if(D.i===D.of-1){const f=fe==='swing'||fe==='six'?[b-1,b-2/3,b-1/3]:[b-1,b-0.5,b-0.25];f.forEach(k=>audio.snare(t+k*bt,o.dr))}return}
    if(w.line)w.line(n).forEach(z=>FSND.ep(z.m,t+lean(z.s,fe)*bt,z.d*bt*0.95,o.me,0.85));
    /* drums start light and fill out after the first four bars */
    if(DK==='out'){if(D.i===D.of-1)[b-1,b-0.5].forEach(k=>audio.snare(t+lean(k,fe)*bt,o.dr))}
@@ -3314,7 +3352,7 @@ function flowBand(l,key,w={mode:'solo',bass:true}){const has=k=>!w.only||w.only=
    if(D?D.crash:n&&n%8===0)audio.noiseHit(t,o.dr,{freq:5200,dur:0.9,gain:0.12});
    /* the bass leans on the root, then steps toward the next one */
    const B=(k,m,d,v)=>audio.bass(m,t+k*bt,d*bt,o.ba,v),v5=chordPcs(l.R[i],key).includes(pc(L+7)),ap=nx===L?(!v5?L:L+7<=52?L+7:L-5):nx+(nx>L?-1:1)*(SCALE(l).includes(pc(nx+(nx>L?-1:1)-key))?1:2);
-   if((w.mode!=='jam'||w.bass)&&has('bass')&&DK!=='drums'&&!(D&&D.solo)){if(DK==='build')for(let k=0;k<b*2;k++)B(lean(k/2,fe),L,0.42,0.6+0.3*(D.i/D.of));else if(fe!=='pop')feelBass(fe,b,L,ap,l.R[i],key,full,B);else if(b===4){B(0,L,1.35,1);B(1.5,L,0.45,0.75);B(2,full&&v5&&L+7<=50?L+7:L,1.3,0.85);B(3.5,ap,0.45,0.7)}else if(b===3){B(0,L,1.8,1);B(2,full?ap:L,0.9,0.75)}else{B(0,L,1.35,1);if(full)B(1.5,ap,0.45,0.7)}}
+   if(((w.mode!=='jam'||w.bass)&&!(l.you&&w.mode==='comp'))&&has('bass')&&DK!=='drums'&&!(D&&D.solo)){if(DK==='build')for(let k=0;k<b*2;k++)B(lean(k/2,fe),L,0.42,0.6+0.3*(D.i/D.of));else if(fe!=='pop')feelBass(fe,b,L,ap,l.R[i],key,full,B);else if(b===4){B(0,L,1.35,1);B(1.5,L,0.45,0.75);B(2,full&&v5&&L+7<=50?L+7:L,1.3,0.85);B(3.5,ap,0.45,0.7)}else if(b===3){B(0,L,1.8,1);B(2,full?ap:L,0.9,0.75)}else{B(0,L,1.35,1);if(full)B(1.5,ap,0.45,0.7)}}
    if(tune)tune[n%tune.length].forEach(z=>FSND.lead(z.m,t+lean(z.s,fe)*bt,z.d*bt*0.9,o.me));const show=w.rhy&&n<2;if(DK==='drums')return;if(w.mode!=='solo'&&!(w.mode==='sit'&&w.keys)&&!show||!has('keys'))return;
    const K=(k,d,v)=>R.forEach((m,j)=>audio.piano(m,t+k*bt+j*0.007,d*bt,v,o.ke));if(show)return w.rhy.s.forEach((s,j)=>K(s,w.rhy.d[j],0.6));
    if(fe!=='swing')audio.pad(R,t,b*bt,o.ke);if(fe!=='pop'){const z=FEELS[fe].rh[fe==='swing'?(n%4===3?1:0):fe==='six'?(full?2:0):0];return z[1].forEach((s,j)=>{if(s<b)K(s,Math.min(z[2][j],b-s),j?0.45:0.55)})}
@@ -3358,6 +3396,7 @@ function flowReport(s,focus,recent,FT=FTIPS,FG=FGOOD){const f=FT.find(t=>t.id===
 
 /* ---- three ways to play with the band: the tune over it, the chords under a tune, or both hands ---- */
 const FMODES={solo:{n:'Solo',d:'The band plays the chords. You play melodies and licks.'},comp:{n:'Comp',d:'You play the chords. The band plays a simple melody.'},jam:{n:'Jam',d:'You play both hands. The band keeps the time.'},sit:{n:'Sit in',d:'The band starts and tells you nothing. Find your way in by ear.'}};
+const modeText=T=>T.mode==='comp'&&T.l.you?'You play the chords and the bass. The band has no bass player this time.':FMODES[T.mode].d;
 const flowMode=()=>FMODES[FL().mode]?FL().mode:'solo';
 /* the band's melody: chord notes on the strong beats, one step between them, the same little rhythm coming back, and room at the end of every fourth bar */
 function flowTune(l,key,V){const SC=SCALE(l).map(x=>pc(x+key)),N=l.R.length,b=l.b,A=b===4?[[0,1.5],[1.5,0.5],[2,1.5]]:b===3?[[0,1.5],[1.5,0.5],[2,1]]:[[0,1],[1,1]],B=b===4?[[0,1],[1,1],[2,2]]:b===3?[[0,2],[2,1]]:[[0,0.5],[0.5,0.5],[1,1]],Z=b===4?[[0,2.5]]:b===3?[[0,2]]:[[0,1.5]];
@@ -3366,7 +3405,7 @@ function flowTune(l,key,V){const SC=SCALE(l).map(x=>pc(x+key)),N=l.R.length,b=l.
   out.push(P.map(([s,d],i)=>{const strong=s===0||b===4&&s===2||b===3&&s===2;if(i===0&&at>=78)up=-1;else if(i===0&&at<=68)up=1;at=strong?near1(at+(i?up*2:up),core.length>1?core:T,i?at:null):near1(at+up*2,SC,at);return{s,d,m:at}}));if(n%4===1)up=-up}
  return out}
 /* pads for a hand that plays chords: the notes of the chord from the bottom up */
-function chordPads(l,key,x,n){const q=ch(x),T=chordPcs(x,key),r=pc(key+q.o),lo=r+48>56?r+36:r+48,out=[];for(let m=lo;out.length<n&&m<100;m++)if(T.includes(pc(m)))out.push(m);return out}
+function chordPads(l,key,x,n){const q=ch(x),T=chordPcs(x,key),r=pc(key+q.b),lo=r+48>56?r+36:r+48,out=[];for(let m=lo;out.length<n&&m<100;m++)if(T.includes(pc(m)))out.push(m);return out}
 /* what the chord hand did. N as in flowStats. */
 function compStats(N,l,bars,bt,key){const b=l.b,K=l.R.length,A=N.slice().sort((x,y)=>x.b-y.b),G=[];A.forEach(x=>{const g=G[G.length-1];if(g&&x.b-g.b<0.13/bt)g.n.push(x);else G.push({b:x.b,n:[x]})});
  const root=i=>pc(key+ch(l.R[i%K]).o),T=l.R.map((x,i)=>{const s=new Set(chordPcs(x,key));[2,9].forEach(k=>{const p=pc(root(i)+k);if(SCALE(l).includes(pc(p-key)))s.add(p)});return s}),fit=(g,i)=>{const P=[...new Set(g.n.map(x=>pc(x.m)))];return P.filter(p=>T[((i%K)+K)%K].has(p)).length/P.length};
@@ -3374,7 +3413,7 @@ function compStats(N,l,bars,bt,key){const b=l.b,K=l.R.length,A=N.slice().sort((x
  G.forEach(g=>{const f=Math.floor(g.b/b),r=g.b-f*b;g.i=r>b-0.3||r>b-0.8&&fit(g,f+1)>fit(g,f)?f+1:f;if(g.i<0)g.i=0;g.fit=fit(g,g.i)});
  let ok=0,cn=0,lateC=0;const mv=[],third=[],bass=[];let last=null;
  for(let i=0;i<bars;i++){const mine=G.filter(g=>g.i===i),P=new Set(mine.flatMap(g=>g.n.map(x=>pc(x.m)))),r=root(i),big=mine.filter(g=>new Set(g.n.map(x=>pc(x.m))).size>1);
-  if(mine.length){const f=ch(l.R[i%K]).c.f.map(t=>pc(r+TONE[t])),g3=f.filter(p=>[3,4].includes(pc(p-r)));if(g3.length)third.push(g3.some(p=>P.has(p)));const d=mine[0],lo=Math.min(...d.n.map(x=>x.m));bass.push(d.b-i*b<0.4&&pc(lo)===r)}
+  if(mine.length){const f=ch(l.R[i%K]).c.f.map(t=>pc(r+TONE[t])),g3=f.filter(p=>[3,4].includes(pc(p-r)));if(g3.length)third.push(g3.some(p=>P.has(p)));const d=mine[0],lo=Math.min(...d.n.map(x=>x.m));bass.push(d.b-i*b<0.4&&pc(lo)===pc(key+ch(l.R[i%K]).b))}
   if(i&&l.R[i%K]!==l.R[(i-1)%K]){cn++;const g=mine.find(g=>g.fit>=0.6&&(g.n.length>1||mine.every(z=>z.n.length<2)));if(g){const d=g.b-i*b;if(d<0.55)ok++;else lateC++}else if(i===bars-1)cn--;/* stopped before this one could be played */}
   if(big.length){const top=avg(big[0].n.map(x=>x.m).sort((x,y)=>y-x).slice(0,3));if(last!=null&&i&&l.R[i%K]!==l.R[(i-1)%K])mv.push(Math.abs(top-last));last=top}}
  const slots=i=>new Set(G.filter(g=>Math.floor(g.b/b+0.03)===i).map(g=>Math.round((g.b-i*b)*2))),J=[];for(let i=1;i<bars;i++){const x=slots(i-1),y=slots(i);if(!x.size||!y.size)continue;const n=[...x].filter(k=>y.has(k)).length;J.push(n/(x.size+y.size-n))}
@@ -3617,7 +3656,7 @@ class FlowPage{
    audio.tag=n;bd.bar(o,n,t,bt);audio.tag=null;const k=n,tt=t;if(this.on)this.barsAt[k]=audio.ctxToPerf(tt);audio.later(()=>this.at(k),tt);n++;t+=this.l.b*bt;audio.later(step,t-0.7)};step()}
  start(){if(this.on)return;audio.resume();audio.stopAll();Mic.rest();const l=this.l,bt=60/this.bpm;this.w={mode:this.mode,bass:this.bassOn,keys:!this.sit||l.step<3,feel:feelId(),rhy:this.rhy,dyn:l.form?songDyn(l):null};const bk=bandId();if(bk!=='steady'){this.w.plan=bandPlan(l,bk);this.w.dyn=planDyn(l,this.w);if(bk==='trade')this.w.line=soloLine(l,this.key,this.w.plan.seed)}this.w.idea=this.idea;if(this.w.idea&&this.w.idea.k==='lick')this.w.line=lickLine(this.w.idea,l,this.key);this.row=this.bw=null;this.band=flowBand(l,this.key,this.w);this.on=true;this.back=false;this.pick=null;this.peek=-1;this.log=[];this.ped=[{t:-1e9,d:Input.pedal}];this.barsAt=[];this.rep=null;this.show();
   const o=this.band.mk(),t0=audio.now()+0.2;this.cnt=l.b===2?4:l.b;for(let k=0;k<this.cnt;k++){audio.click(t0+k*bt,o.bus,k===0);audio.later(()=>this.say(`<b>${k+1}</b>`),t0+k*bt)}
-  this.at(-1);const f=this.tips.find(t=>t.id===this.mem.focus);audio.later(()=>this.say(this.sit?this.sitAsk():this.w.idea?this.ideaSay():this.rhy?'The piano plays the rhythm for two bars. Then it\'s yours.':f?`This time: ${f.tip.charAt(0).toLowerCase()+f.tip.slice(1)}`:this.mode==='comp'?'Put the chords under the melody. Two or three notes are enough.':this.mode==='jam'?'Chords low, melody high. Start simple.':'Play anything. Leaving space is part of playing.'),t0+this.cnt*bt-0.05);this.run(0,this.w.plan?this.w.plan.N:l.form?l.R.length:null,t0+this.cnt*bt,o)}
+  this.at(-1);const f=this.tips.find(t=>t.id===this.mem.focus);audio.later(()=>this.say(this.sit?this.sitAsk():this.w.idea?this.ideaSay():this.rhy?'The piano plays the rhythm for two bars. Then it\'s yours.':f?`This time: ${f.tip.charAt(0).toLowerCase()+f.tip.slice(1)}`:this.mode==='comp'&&l.you?'No bass player this time. Your lowest note is the bass.':this.mode==='comp'?'Put the chords under the melody. Two or three notes are enough.':this.mode==='jam'?'Chords low, melody high. Start simple.':'Play anything. Leaving space is part of playing.'),t0+this.cnt*bt-0.05);this.run(0,this.w.plan?this.w.plan.N:l.form?l.R.length:null,t0+this.cnt*bt,o)}
  onNote(e){if(e.src==='mic'||!this.on)return;if(this.log.length<4000){const cal=e.src==='midi'?S.calib||0:0,t=e.time-cal;this.log.push({m:e.note,t,on:t,off:null,cal,v:e.vel,src:e.src,h:this.hh||null})}if(this.sit)this.sitNote(e)}
  stop(quiet){if(!this.on)return;const now=performance.now(),B=this.barsAt,bt=60000/this.bpm,l=this.l;this.halt();const played=B.filter(x=>x<=now).length;
   /* where each note fell, against the bar that was really sounding */
@@ -3635,7 +3674,7 @@ class FlowPage{
   if(P&&P.kind==='trade'&&played>7&&!rs){const o=tradeRep(md==='jam'?R:N,l,played,this.w.line);if(!this.rep||!this.rep.tip)this.rep={};Object.assign(this.rep,{done:false,both:false,song:null},o)}
   if(P&&P.kind==='chg'&&this.rep&&this.rep.tip){const o=planReport(N,l,P,played),bad=o.find(x=>!x.q);if(o.length){this.rep.song={out:(this.rep.song?this.rep.song.out:[]).concat(o)};if(bad&&!(sr&&sr.lost.length)){this.rep.done=false;this.rep.tip={h:'With the band',tip:bad.k==='end'?bad.late?'You played on after the last hit. Listen for the long drum fill, then let your last note ring with the band.':'The last hit was on beat 1, right after the drum fill. Land on it with the band.':CTIP[bad.k]}}else if(!bad&&played>=P.N){this.rep.done=true;this.rep.good='You came back in on time after every change, and ended with the band.'}}}
   if(this.w.idea&&played>1){const o=ideaReport(this.w.idea,N,l,played,this.key,this.w);if(!this.rep||!this.rep.tip)this.rep={};const n=this.rep.song&&this.rep.song.out.some(x=>x.q!=null&&x.q<0.62);if(n)this.rep.tip2=this.rep.tip;Object.assign(this.rep,{done:false,both:false,act:null},o);const e=$('flId')&&$('flId').selectedOptions[0];if(e&&ideaDone(this.w.idea)&&!e.text.startsWith('✓'))e.text='✓ '+e.text}
-  if(md==='comp'&&PASS[l.id]&&played>3)this.passRep(N,l,played,s);
+  if(md==='comp'&&PASS[l.id]&&played>3)this.passRep(N,l,played,s);if(md==='comp'&&l.you&&played>3)this.slashRep(N,l,played,s);
   save();this.show();if(!quiet&&isPhone())$('flRep').scrollIntoView({block:'nearest'})}
  /* the last take again, with the band */
  hear(h){if(this.back&&!h){this.halt();return this.show()}const T=this.take;if(!T)return;audio.resume();this.halt();this.pick=h==='all'?null:h||this.pick;this.band=flowBand(this.l,this.key,{mode:this.mode,bass:this.bassOn,keys:true,feel:feelId(),dyn:T.w&&T.w.dyn||(this.l.form?songDyn(this.l):null),line:T.w&&T.w.line});this.back=true;this.show();const b=this.l.b,bt=60/this.bpm,from=Math.max(0,T.bars-16),o=this.band.mk(),me=audio.bus(audio.sfx),t0=audio.now()+0.2;me.mine=true;
@@ -3644,6 +3683,11 @@ class FlowPage{
  passRep(N,l,played,s){const P=PASS[l.id],r=l.R[P.bar],p=pc(this.key+P.x),B=[];for(let i=P.bar;i<played;i+=l.R.length)B.push(N.filter(x=>Math.floor(x.b/l.b+0.06)===i&&chordPcs(r,this.key).includes(pc(x.m))).some(x=>pc(x.m)===p));if(!B.length||!this.rep||!this.rep.tip)return;const h=B.filter(Boolean).length,q=ch(r),n=toneName(pc(this.key+q.o),crC(r,this.key),q.c.f.find(t=>pc(q.o+TONE[t])===P.x)),nm=crName(r,this.key),nx=crName(l.R[P.bar+1],this.key);
   if(h<B.length*0.6||B.length<2)this.rep={...this.rep,done:false,tip:{h:'',tip:h<B.length*0.6?`In ${nm}, make sure ${n} is there. It's the note that leads into ${nx}.`:`You played ${nm} with ${n} in it. Go round the tune at least twice to finish this step.`}};
   else if(s&&(s.chg==null||s.chg>=0.6)){const was=MS().done[P.step];MS().done[P.step]=was||Date.now();const c=mvCur();this.rep={...this.rep,done:true,good:`${nm} led into ${nx} ${h} of ${B.length} times, with ${n} in it.`+(was?'':' That finishes this step in Chord moves.'),act:c&&!was?{t:'Back to Chord moves',go:'moves'}:null}}}
+ /* no bass player: was the note after the slash at the bottom? */
+ slashRep(N,l,played,s){if(!this.rep||!this.rep.tip)return;const B=[];for(let i=0;i<played;i++){const x=l.R[i%l.R.length],q=ch(x);if(!q.s)continue;const M=N.filter(z=>Math.floor(z.b/l.b+0.06)===i);if(!M.length&&i===played-1)continue;const lo=M.length?Math.min(...M.map(z=>z.m)):null;B.push({x,ok:lo!=null&&pc(lo)===pc(this.key+q.b),lo})}
+  if(!B.length)return;const h=B.filter(z=>z.ok).length,bad=B.find(z=>!z.ok),nm=z=>crName(z.x,this.key),good=`Your bass was right in ${h} of ${B.length} slash chords.`,full=played>=l.R.length;
+  if(h<B.length*0.75||!full)this.rep={...this.rep,good:h?good:this.rep.good,done:false,tip:{h:'Left hand',tip:bad&&h<B.length*0.75?`In ${nm(bad)}, put ${slName(bad.x,this.key).slice(1)} at the bottom${bad.lo==null?'.':`. You had ${midName(bad.lo,this.key)} there.`}`:'Go through all eight bars once to finish this step.'}};
+  else if(s&&(s.chg==null||s.chg>=0.6)){const was=MS().done.l5c;MS().done.l5c=was||Date.now();const c=mvCur();this.rep={...this.rep,done:true,good:good+(was?'':' That finishes this step in Chord moves.'),act:c&&!was?{t:'Back to Chord moves',go:'moves'}:null}}else this.rep={...this.rep,good}}
  finishBack(){if(this.on)return this.stop();if(this.back){this.halt();this.show()}}
  flash(m){const p=this.el.querySelector(`.pad[data-m="${m}"]`);if(p)[p].forEach(e=>{e.classList.add('on');setTimeout(()=>e.classList.remove('on'),180)})}
  say(h){const s=$('flSay');if(s)s.innerHTML=h}
@@ -3663,7 +3707,7 @@ class FlowPage{
  guides(off){if(this.sit||this.blind)off=true;const l=this.l,md=this.mode,i0=this.now<0?0:this.now%l.R.length,V=off||md==='solo'||!FL().guide?null:crVoice({b:l.b,bars:l.R.map(()=>[]),low:true},l.R,this.key)[i0].map(v=>v.m),x=l.R[this.now<0?0:this.now%l.R.length],cp=off||!FL().guide?[]:chordPcs(x,this.key);Object.keys(Kbd.els).forEach(m=>Kbd.els[m].forEach(d=>d.classList.toggle('gt',V?V.includes(+m)||md==='jam'&&+m>Math.max(...V)+2&&cp.includes(pc(+m)):+m>=55&&cp.includes(pc(+m)))));const cc=off?-1:this.colorPc(x);Object.keys(Kbd.els).forEach(m=>Kbd.els[m].forEach(d=>d.classList.toggle('gc',+m>=55&&pc(+m)===cc)))}
  show(){const f=FL(),r=this.rep;this.el.firstChild.classList.toggle('running',!!(this.on||this.back));if(isPhone()&&(this.on||this.back)&&!this.up)for(let e=this.el;e;e=e.parentElement)e.scrollTop=0;this.up=!!(this.on||this.back);$('flGo').textContent=this.on?'■ Stop':this.back?'■ Stop':'▶ Start the band';
   if(!this.on&&!this.back){this.now=-1;this.pg=0;this.fill();this.pads(this.l.R[0]);this.guides();this.ideaAt(0);this.say(r?'':this.idea?'':G()?'Tap the pads or frets, or just play your guitar along.':'Nothing is marked right or wrong while you play.')}
-  if(!this.on&&!this.back&&$('flMd'))$('flMd').textContent=FMODES[this.mode].d;if(!this.on&&!this.back&&!r&&isPhone()&&!G()&&!this.idea)this.say(FMODES[this.mode].d);
+  if(!this.on&&!this.back&&$('flMd'))$('flMd').textContent=modeText(this);if(!this.on&&!this.back&&!r&&isPhone()&&!G()&&!this.idea)this.say(modeText(this));
   if(this.sit&&!this.on&&!this.back)this.sitShow();
   if(this.back)this.say('🔊 Your last take'+(this.pick&&this.take.two?`, ${this.pick==='L'?'left':'right'} hand only`:''));{const w=$('flHand');w.style.display=this.take&&this.take.two&&!this.on?'':'none';w.querySelectorAll('[data-h]').forEach(b=>{const on=(this.pick||'all')===b.dataset.h;b.classList.toggle('csel',on);b.setAttribute('aria-pressed',on)})}
   $('flRep').innerHTML=this.on||this.back||!r?'':r.short?`<p class="muted">${r.one&&!G()?`I only heard your ${r.one==='R'?'left':'right'} hand. Play chords below ${keyName(this.split)} and a melody above it, and you\'ll get a tip here.`:G()?'I can\'t hear a guitar while the band plays, so tips only come from the pads and frets.':'Play a few more notes over at least two bars, and you\'ll get a tip here.'}</p>`
@@ -3676,7 +3720,7 @@ class FlowPage{
    <label class="small muted"><span>Key </span><select id="flKey" aria-label="Key">${KEYN.map((n,i)=>`<option value="${i}" ${i===this.key?'selected':''}>${keyN(i,l.min)}${l.min?' minor':''}</option>`).join('')}</select></label>`}
    <label class="small muted"><span>Feel </span><select id="flFe" aria-label="Feel">${Object.entries(FEELS).map(([k,z])=>`<option value="${k}" ${k===feelId()?'selected':''}>${z.n}</option>`).join('')}</select></label>
    <label class="small muted"><span>Speed </span><select id="flSp" aria-label="Speed">${['Slower','Normal','Faster'].map((n,i)=>`<option value="${i-1}" ${i-1===f.sp?'selected':''}>${n}</option>`).join('')}</select></label></div>
-   <div class="row flmode" role="group" aria-label="What you play">${Object.entries(FMODES).map(([k,m])=>`<button class="btn small ${k===this.mode?'csel':''}" data-fm="${k}" aria-pressed="${k===this.mode}">${m.n}</button>`).join('')}<span class="small muted" id="flMd">${FMODES[this.mode].d}</span></div>
+   <div class="row flmode" role="group" aria-label="What you play">${Object.entries(FMODES).map(([k,m])=>`<button class="btn small ${k===this.mode?'csel':''}" data-fm="${k}" aria-pressed="${k===this.mode}">${m.n}</button>`).join('')}<span class="small muted" id="flMd">${modeText(this)}</span></div>
    ${this.sit?'':`<div class="row flopt small muted flbd"><label class="flrl"><select id="flBd" aria-label="What the band does">${Object.entries(BANDS).filter(([k])=>k!=='trade'||this.mode!=='comp').map(([k,z])=>`<option value="${k}" ${k===bandId()?'selected':''}>${z.n}</option>`).join('')}</select></label>`}${this.mode==='comp'||this.mode==='jam'?`<label class="flrl">Rhythm <select id="flRh" aria-label="Chord rhythm"><option value="">Any rhythm</option>${FEELS[feelId()].rh.map((z,i)=>`<option value="${i}" ${i===f.rhy?'selected':''}>${(f.rok||{})[feelId()+i]?'✓ ':''}${z[0]}</option>`).join('')}</select></label>${this.mode==='jam'?`<label><input type="checkbox" id="flBass" ${this.bassOn?'checked':''}> Bass player</label>${G()?'':`<label>Right hand starts at <select id="flSplit" aria-label="Right hand starts at">${Array.from({length:25},(_,i)=>48+i).map(m=>`<option value="${m}" ${m===this.split?'selected':''}>${keyName(m)}</option>`).join('')}</select></label>`}`:''}`:''}${this.mode==='solo'?this.ideaOpts():''}${this.sit?'':'</div>'+this.rhyRow()+this.ideaRow()}
    ${l.form&&!this.sit?`<div class="flmap">${this.mapRow()}<div class="row small muted"><label><input type="checkbox" id="flMap" ${f.map===false?'':'checked'}> Show where I am</label><button class="btn small" id="flWh" style="display:none">Where are we?</button></div></div>`:''}<div class="fbars" id="flBars"></div><div class="say" id="flSay" aria-live="polite"></div>
    ${this.sit?`<div class="row sirow">${['Home','Bass','Chords'].map((n,i)=>`<span class="sist">${i+1} · ${n}</span>`).join('')}<button class="btn small" id="siH">Hint</button><button class="btn small" id="siR">Show it</button><button class="btn small" id="siN">New tune</button></div>`:''}<div class="pads" id="flPads" ${this.sit?'hidden':''}>${[5,6,7,8,9,0,1,2,3,4].map(i=>`<div class="pad" style="order:${i<5?i+5:i-5}" data-n="${i}"><span></span></div>`).sort((a,b)=>+a.match(/data-n="(\d)/)[1]-+b.match(/data-n="(\d)/)[1]).join('')}</div>
