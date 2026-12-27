@@ -1147,17 +1147,17 @@ class Trainer{
    <span class="spacer"></span>${!this.session&&this.mod.after?'<button class="btn" onclick="go(\'moves\')">← Chord moves</button>':''}<label class="small muted" id="tAutoBox" title="After a right answer, the next one comes by itself"><input type="checkbox" id="tAuto"> Auto next</label><span class="muted small" id="tScore"></span><button class="btn primary" id="tNext">Skip</button></div></div></div>
    <div class="card"><h3>How to practice this</h3><p class="muted" id="tDescP"></p><p class="muted" id="tTips"></p></div>`;
   $('tReplay').onclick=()=>this.replay();$('tHint').onclick=()=>this.item&&this.item.hint&&!this.done&&this.item.hint();
-  $('tReveal').onclick=()=>{if(!this.done&&this.item&&this.item.reveal)this.item.reveal()};
+  $('tReveal').onclick=()=>{if(!this.done&&this.item&&this.item.reveal){this.shown=true;this.item.reveal()}};
   $('tAuto').checked=!!S.auto;$('tAuto').onchange=e=>{S.auto=e.target.checked;save();e.target.blur();if(S.auto&&this.done&&this.right)this.wait();else this.stay()};
   /* listening again, or tapping a choice to hear it, puts the next one off until the sound is over */
   $('tBody').addEventListener('click',e=>{if(this.at&&!this.fresh&&e.target.closest('button')&&!e.target.closest('#tNext,#tStay,#tKeep'))this.more()});$('tStay').onclick=()=>this.stay();
   $('tGear').onclick=()=>this.gear();$('tNext').onclick=()=>this.next();$('tLevel').onchange=e=>{Stats.setLevel(this.mod.id,+e.target.value);this.newItem(this.mod)};
  }
- eyebrow(){if(!$('tEyebrow'))return;$('tEyebrow').textContent=this.session?`Daily session · ${this.session.left()} left · ${this.session.log.length} done`:this.mod.eyebrow||'Training'}
+ eyebrow(){if(!$('tEyebrow'))return;$('tEyebrow').textContent=this.session?`Daily session · ${this.session.left()} left${this.session.at?` · ${Math.min(5,this.session.at.n+(this.done&&!this.shown?0:1))} of 5 here`:''}`:this.mod.eyebrow||'Training'}
  head(){const m=this.mod;$('tTitle').textContent=m===MYC&&!this.session?CHQ.title:m.title;$('tDesc').textContent=$('tDescP').textContent=G()&&m.descG||m.desc;$('tTips').innerHTML=G()&&m.tipsG||m.tips;
   $('tLevel').innerHTML=m.levels.map((l,i)=>`<option value="${i+1}" ${Stats.level(m.id)===i+1?'selected':''}>${i+1} · ${l}</option>`).join('');this.eyebrow();this.modes();this.score();Mix.at({home:'Backing track',fol:'Band',aud:'Backing',bass:'Band',rhy:'Drums',chq:'Band'}[m.id]||'')}
  score(){if(this.cust()){const a=custAcc(this.mod,10);$('tScore').textContent=`Now ${this.tally.c}/${this.tally.n} · Custom: ${a.c}/${a.n} of last 10`;return}const p=Stats.progress(this.mod.id);$('tScore').textContent=`Now ${this.tally.c}/${this.tally.n} · ${lvlName(this.mod)}: ${p.c}/${p.n} of last 10`}
- newItem(mod){const auto=this.moving;this.moving=false;this.stay();if(mod)this.mod=mod;if(!this.session&&(this.mod===CHQ||this.mod===MYC))this.mod=mineOn()?MYC:CHQ;const set=this.open&&this.cust();this.open=set;audio.stopAll();Mic.rest();Kbd.clear('target');this.done=false;this.viaMic=false;
+ newItem(mod){const auto=this.moving;this.moving=false;this.stay();if(mod)this.mod=mod;if(!this.session&&(this.mod===CHQ||this.mod===MYC))this.mod=mineOn()?MYC:CHQ;const set=this.open&&this.cust();this.open=set;audio.stopAll();Mic.rest();Kbd.clear('target');this.done=false;this.shown=false;this.viaMic=false;
   ['tPrompt','tStatus','tAnswers','tExtra'].forEach(id=>$(id).innerHTML='');$('tFeedback').className='feedback';$('tFeedback').innerHTML='';$('tBody').classList.remove('done');$('tHint').disabled=$('tReveal').disabled=false;$('tNext').textContent='Skip';
   this.head();$('tSet').style.display=set?'':'none';$('tBody').style.display=set?'none':'';if(set){this.item=null;setKey(null);this.panel();return}
   const lvl=Stats.level(this.mod.id),cu=this.cust();this.item=this.mod.newItem(lvl,cu?cfgOf(this.mod):null);this.item.level=lvl;this.item.custom=cu;setKey(this.item.tonic,this.item.keyLabel);
@@ -1166,7 +1166,7 @@ class Trainer{
  wait(more){this.stay();let at=performance.now()+2200+(more||0),max=at+6000;this.more=()=>{at=performance.now()+3500;max=at+9000};this.staying(true);const f=()=>{const n=performance.now();if(Input.held.size&&n-this.noteAt<8000||n-this.noteAt<300)at=Math.max(at,n+1800);const left=Math.max(at-n,Math.min(Stop.left()*1000+500,max-n)),b=$('tNext');if(!b||!this.done)return this.stay();if(left<=0&&!document.hidden){this.stay();this.moving=true;return this.next()}const t=`${this.nxt()} in ${Math.max(1,Math.ceil(left/1000))}`;if(b.textContent!==t)b.textContent=t};this.at=setInterval(f,100);f()}
  staying(on){const s=$('tStay');if(!s)return;s.style.display=on?'':'none';['tHint','tReveal'].forEach(i=>$(i).classList.toggle('away',on))}
  stay(){if(!this.at)return;clearInterval(this.at);this.at=0;this.staying(false);const b=$('tNext');if(b&&this.done)b.textContent=this.nxt()}
- nxt(){const x=!this.session&&this.mod.nx;return x?x==='moves'?'Chord moves':'Next step':'Next'}
+ nxt(){if(this.session&&$('tTurn')&&this.session.told)return'Next page';const x=!this.session&&this.mod.nx;return x?x==='moves'?'Chord moves':'Next step':'Next'}
  api(){return{setPrompt:h=>{$('tPrompt').innerHTML=h},setStatus:h=>{if($('tStatus'))$('tStatus').innerHTML=h},
   setAnswers:list=>{const box=$('tAnswers');box.innerHTML='';list.forEach(o=>{const b=document.createElement('button');b.className='btn ans';b.dataset.v=o.value;b.dataset.l=o.label;const t=document.createElement('span');t.className='al';t.textContent=o.label;b.appendChild(t);if(o.sub){const u=document.createElement('small');u.textContent=o.sub;b.appendChild(u)}b.onclick=()=>this.item&&this.item.onButton&&this.item.onButton(o.value,b);box.appendChild(b)})},
   setExtra:list=>{const box=$('tExtra');if(!box)return;box.innerHTML='';list.filter(Boolean).forEach(o=>{const b=document.createElement('button');b.className='btn small'+(o.cls?' '+o.cls:'');b.textContent=o.label;b.onclick=o.fn;box.appendChild(b)})},
@@ -1176,10 +1176,10 @@ class Trainer{
   fb.innerHTML=`<div class="verdict">${r.correct?'✓ Got it':'✗ Not this time'}</div>${r.feedback||''}<div class="row" id="tAfter" style="margin-top:10px"></div>${change>0?`<div class="lvlmsg up">⬆ Moving up! Now ${lvlName(this.mod)}: ${this.mod.levels[L-1]}</div>`:''}${change<0?`<div id="tDown"><div class="lvlmsg down">This level is tough right now. Step back one, or stay?</div><div class="row" style="margin-top:8px"><button class="btn small" id="tBack">Step back</button><button class="btn small" id="tKeep">Stay on this level</button></div></div>`:''}${this.mod.after?this.mod.after(!!this.session):''}`;
   $('tBody').classList.add('done');$('tHint').disabled=$('tReveal').disabled=true;$('tNext').textContent=this.nxt();$('tNext').focus();const ex=[...$('tExtra').children];if(ex.length)$('tAfter').append(...ex);else $('tAfter').remove();/* once answered, the choices turn into play buttons; the score is already recorded */
   const it=this.item;if(it.hear){document.querySelectorAll('#tAnswers .btn.ans').forEach(b=>{const l=b.querySelector('.al');l.textContent='▶ '+l.textContent;b.title='Hear this chord on the same root';b.onclick=()=>{$('tStatus').innerHTML='🔊 '+it.hear(b.dataset.v)}});$('tStatus').textContent='Tap any choice to hear it on the same root.'}
-  if(change)this.modes();this.score();if(this.session)this.session.record(this.mod.id,r.correct);
-  if(undo){const b=document.createElement('button');b.className='btn small';b.textContent='The mic misheard me';b.onclick=()=>{modStore(this.mod.id)[this.mod.id]=JSON.parse(undo);save();this.tally.n--;if(this.session)this.session.log.pop();toast('Not counted. Here\'s a new one');this.newItem()};let box=$('tAfter');if(!box){box=document.createElement('div');box.className='row';box.id='tAfter';box.style.marginTop='10px';fb.appendChild(box)}box.appendChild(b)}
+  if(change)this.modes();this.score();if(this.session){const s=this.session;s.record(this.mod.id,r.correct,this.shown);const turn=s.turning()||s.timeUp(),to=turn?s.peek():'';if(to||this.shown)fb.insertAdjacentHTML('beforeend',`<div class="${to?'lvlmsg up':'small muted'}" id="tTurn"${to?'':' style="margin-top:8px"'}>${to?`${s.timeUp()?'Time for the last part':s.at.n>=5?'That\'s 5 here':'Enough here for now'}. Next: ${to}`:'Showing the answer doesn\'t use up one of your 5 here.'}</div>`);if(to){s.told=true;$('tNext').textContent=this.nxt()}this.eyebrow()}
+  if(undo){const b=document.createElement('button');b.className='btn small';b.textContent='The mic misheard me';b.onclick=()=>{modStore(this.mod.id)[this.mod.id]=JSON.parse(undo);save();this.tally.n--;if(this.session)this.session.undo();toast('Not counted. Here\'s a new one');this.newItem()};let box=$('tAfter');if(!box){box=document.createElement('div');box.className='row';box.id='tAfter';box.style.marginTop='10px';fb.appendChild(box)}box.appendChild(b)}
   if(change<0){$('tBack').onclick=()=>{Stats.setLevel(this.mod.id,Stats.level(this.mod.id)-1);this.next()};$('tKeep').onclick=()=>{$('tDown').innerHTML='<div class="small muted" style="margin-top:8px">Staying. Move up or down yourself whenever you like.</div>';$('tNext').focus();if(S.auto&&r.correct)this.wait(0)}}
-  if(isPhone())(change<0?$('tDown'):fb).scrollIntoView({block:change<0?'center':'nearest'});if(S.auto&&r.correct&&change>=0)this.wait(change?1500:!this.session&&this.mod.nx?2500:0)}
+  if(isPhone())(change<0?$('tDown'):fb).scrollIntoView({block:change<0?'center':'nearest'});if(S.auto&&r.correct&&change>=0)this.wait(change||this.session&&this.session.told?1500:!this.session&&this.mod.nx?2500:0)}
  next(){const x=!this.session&&this.done&&this.mod.nx;if(x){this.mod.nx=null;return x==='moves'?go('moves'):openStep(x)}if(this.session)this.session.next();else this.newItem()}
  replay(){if(this.item&&this.item.replay)this.item.replay()}
  dark(){return!this.done}
@@ -1191,19 +1191,24 @@ class Trainer{
 
 /* ================= SESSION ================= */
 class Session{
- constructor(min){this.min=min;this.t0=Date.now();this.log=[];this.queue=[];this.lastMod=null}
+ constructor(min){this.min=min;this.t0=Date.now();this.log=[];this.lastMod=null;this.at=null}
  left(){const s=Math.max(0,this.min*60-(Date.now()-this.t0)/1000);return Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')}
  get band(){return this.min>=15?3:2} timeUp(){return Date.now()-this.t0>=(this.min-this.band)*60000}
- pick(){if(this.queue.length)return this.queue.shift();let m;
+ /* five answered questions on a page. A shown answer or a skip doesn't use one up, but after eight questions it moves on anyway */
+ turning(){const a=this.at;return!!a&&(a.n>=5||a.seen>=8)}
+ peek(){if(this.timeUp())return this.banded?'':'playing with the band';return(this.nx=this.nx||this.choose()).title}
+ pick(){let m=this.at&&this.at.m;if(!m||this.turning()){const was=m;m=this.nx||this.choose();this.nx=null;this.at={m,n:0,seen:0};this.lastMod=m;if(was&&!this.told)toast('Next: '+m.title)}this.told=false;this.at.seen++;return m}
+ choose(){let m;
   if(!this.lastMod)m=HOME;else{const cand=sessMods().filter(x=>x!==this.lastMod&&!hidden(x.id)&&!(G()&&x.after));const w=cand.map(x=>{const a=Stats.acc(x.id);return 0.6+(1-(a==null?0.5:a))*1.6});
    let r=Math.random()*w.reduce((a,b)=>a+b,0);m=cand[cand.length-1];for(let i=0;i<cand.length;i++){r-=w[i];if(r<=0){m=cand[i];break}}}
-  this.lastMod=m;this.queue=[m];return m}
+  return m}
  /* the last minutes are for using it: sitting in by ear, or a jam once that has worked before */
  jam(){this.banded=true;App.trainer.destroy();const f=FL();this.was=f.mode||'solo';f.mode=G()?'solo':f.sat>0&&store.sessions.length%2?'jam':'sit';const end=Date.now()+this.band*60000;$('main').innerHTML=`<div class="card sbar"><div class="row"><div><div class="eyebrow">Daily session · last part</div><b>Now use it with the band</b> <span class="muted" id="sbT"></span></div><span class="spacer"></span><button class="btn" id="sbX">Finish session</button></div></div><div id="sbF"></div>`;$('main').scrollTop=0;App.trainer=new FlowPage($('sbF'));Mix.at('Backing track');$('sbX').onclick=()=>this.summary();
   const tick=()=>{const e=$('sbT');if(!e){clearInterval(iv);this.back();return}const s=Math.ceil((end-Date.now())/1000);e.textContent=s>0?`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`:'Time\'s up. Finish the tune first if you like.'},iv=setInterval(tick,500);tick()}
  back(){if(this.was!==undefined){FL().mode=this.was;this.was=undefined;save()}}
  next(){if(this.timeUp())return this.banded?this.summary():this.jam();App.trainer.newItem(this.pick())}
- record(id,c){this.log.push({id,c})}
+ record(id,c,shown){this.log.push({id,c});if(!shown&&this.at)this.at.n++}
+ undo(){this.log.pop();if(this.at){this.at.n--;this.at.seen--}this.nx=null;this.told=false}
  summary(){this.back();App.trainer.destroy();App.trainer=null;const n=this.log.length,c=this.log.filter(x=>x.c).length;
   store.sessions.push({d:Date.now(),min:Math.round((Date.now()-this.t0)/60000),n,c});save();
   const rows=allMods().map(m=>{const l=this.log.filter(x=>x.id===m.id);return l.length?{m,n:l.length,c:l.filter(x=>x.c).length}:null}).filter(Boolean);
@@ -3864,7 +3869,7 @@ function go(view,arg){
 function renderToday(main){
  const midiMsg=G()?(Mic.denied?`<span style="color:var(--warn)">The mic is blocked.</span> <a href="#" onclick="go('setup');return false" style="color:var(--acc)">Open setup</a>`:`🎸 Guitar, one note at a time. <a href="#" onclick="go('setup');return false" style="color:var(--acc)">Tune up and check the mic</a>`):noMidiPhone()?'Play on the keys at the bottom of the screen.':Input.status==='ok'?`<span style="color:var(--good)">✓ ${Input.devices[0]} connected</span>`:`<span style="color:var(--warn)">Piano not detected.</span> <a href="#" onclick="go('setup');return false" style="color:var(--acc)">Open setup</a>`;
  main.innerHTML=`<div class="card"><h2>Hear it → feel where it sits → play it</h2>
-  <p class="muted">Each session mixes your ear skills, leans toward whatever you're weakest at, and ends with a few minutes in the band. You move up when 9 of your last 10 are right. Custom settings are for practice on your own and don't change this session.</p>
+  <p class="muted">Each session mixes your ear skills, five questions at a time, leans toward whatever you're weakest at, and ends with a few minutes in the band. You move up when 9 of your last 10 are right. Custom settings are for practice on your own and don't change this session.</p>
   <div class="row" style="margin:14px 0 6px"><label>Length <select id="sMin">${[10,15,20,30].map(m=>`<option ${S.sessionMin===m?'selected':''} value="${m}">${m} min</option>`).join('')}</select></label>
   <button class="btn primary" id="sGo">▶ Start today's session</button></div><p class="small">${midiMsg}</p></div>${hidden('warmup')?'':techToday()}${hidden('moves')?'':movesToday()}
   <div class="grid">${playList().map((m,i)=>{const a=Stats.acc(m.id);return`<div class="tile"><div class="eyebrow">${i+1} · ${lvlName(m)}</div><h3 style="margin:0">${m.title}</h3>
